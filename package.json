@@ -1,6 +1,9 @@
 {
   "name": "psych-monorepo",
   "private": true,
+  "engines": {
+    "node": "22.x"
+  },
   "workspaces": [
     "frontend",
     "backend"
@@ -10,5 +13,8 @@
     "dev:backend": "npm run dev --workspace backend",
     "build": "npm run build --workspace frontend",
     "lint": "npm run lint --workspace frontend"
+  },
+  "dependencies": {
+    "psych": "^0.0.0"
   }
 }
