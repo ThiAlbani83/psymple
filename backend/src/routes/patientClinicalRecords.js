@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { randomUUID } from "node:crypto";
 import { getAuth } from "@clerk/express";
 import mongoose from "mongoose";
 import { requireApiAuth } from "../middleware/requireApiAuth.js";
@@ -6,6 +7,12 @@ import { MedicalRecord } from "../models/MedicalRecord.js";
 import { Patient } from "../models/Patient.js";
 import { Session } from "../models/Session.js";
 import { Appointment } from "../models/Appointment.js";
+import {
+  buildEvolutionDraft,
+  buildPreSessionSummary,
+} from "../services/clinicalAssistantService.js";
+import { Anamnesis } from "../models/Anamnesis.js";
+import { AnamnesisTemplate } from "../models/AnamnesisTemplate.js";
 
 const router = Router({ mergeParams: true });
 
@@ -80,9 +87,29 @@ function medicalRecordInput(body) {
 
   if (Array.isArray(body.therapeuticGoals)) {
     input.therapeuticGoals = body.therapeuticGoals.map((goal) => ({
+      id: String(goal?.id || randomUUID()),
       description: String(goal?.description || "").trim(),
-      status: String(goal?.status || "Em andamento"),
+      indicator: String(goal?.indicator || "").trim(),
+      baseline:
+        goal?.baseline === "" || goal?.baseline == null
+          ? null
+          : Number(goal.baseline),
+      targetValue:
+        goal?.targetValue === "" || goal?.targetValue == null
+          ? null
+          : Number(goal.targetValue),
+      unit: String(goal?.unit || "/10").trim() || "/10",
+      reviewEveryDays: Number(goal?.reviewEveryDays || 30),
+      status: String(goal?.status || "Não iniciado"),
       targetDate: String(goal?.targetDate || ""),
+      reviews: Array.isArray(goal?.reviews)
+        ? goal.reviews.map((review) => ({
+            date: String(review?.date || ""),
+            value: Number(review?.value),
+            note: String(review?.note || "").trim(),
+            sessionId: String(review?.sessionId || ""),
+          }))
+        : [],
     }));
   }
 
@@ -243,6 +270,21 @@ router.get("/timeline", async (request, response, next) => {
       });
     }
 
+    for (const goal of record?.therapeuticGoals || []) {
+      for (const [reviewIndex, review] of (goal.reviews || []).entries()) {
+        clinicalEvents.push({
+          id: `goal-review-${goal.id}-${reviewIndex}`,
+          type: "goal-review",
+          date: review.date,
+          title: goal.description,
+          summary: review.note,
+          goalIndicator: goal.indicator,
+          goalValue: review.value,
+          goalUnit: goal.unit,
+        });
+      }
+    }
+
     clinicalEvents.sort((first, second) => {
       const firstValue = `${first.date}T${first.time || "12:00"}`;
       const secondValue = `${second.date}T${second.time || "12:00"}`;
@@ -270,6 +312,118 @@ router.get("/sessions", async (request, response, next) => {
     }).sort({ date: -1, time: -1 });
 
     response.json(sessions.map(serializeSession));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/anamnesis", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    response.json(
+      await Anamnesis.find({
+        ownerId: userId,
+        patientId: request.params.patientId,
+      }).sort({ updatedAt: -1 }),
+    );
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/anamnesis", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const template = await AnamnesisTemplate.findOne({
+      _id: request.body.templateId,
+      ownerId: userId,
+    });
+    if (!template) {
+      return response.status(404).json({ error: "Modelo de anamnese não encontrado." });
+    }
+    const answers = new Map(
+      Array.isArray(request.body.sections)
+        ? request.body.sections.map((section) => [
+            `${section.title}:${section.prompt}`,
+            String(section.answer || "").trim(),
+          ])
+        : [],
+    );
+    const anamnesis = await Anamnesis.create({
+      ownerId: userId,
+      patientId: request.params.patientId,
+      templateId: template._id,
+      templateName: template.name,
+      sections: template.sections.map((section) => ({
+        title: section.title,
+        prompt: section.prompt,
+        answer: answers.get(`${section.title}:${section.prompt}`) || "",
+      })),
+    });
+    response.status(201).json(anamnesis);
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return response.status(400).json({ error: "Dados da anamnese inválidos." });
+    }
+    next(error);
+  }
+});
+
+router.patch("/anamnesis/:anamnesisId", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const anamnesis = await Anamnesis.findOneAndUpdate(
+      {
+        _id: request.params.anamnesisId,
+        ownerId: userId,
+        patientId: request.params.patientId,
+      },
+      {
+        sections: Array.isArray(request.body.sections)
+          ? request.body.sections.map((section) => ({
+              title: String(section.title || "").trim(),
+              prompt: String(section.prompt || "").trim(),
+              answer: String(section.answer || "").trim(),
+            }))
+          : [],
+      },
+      { new: true, runValidators: true },
+    );
+    if (!anamnesis) {
+      return response.status(404).json({ error: "Anamnese não encontrada." });
+    }
+    response.json(anamnesis);
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return response.status(400).json({ error: "Dados da anamnese inválidos." });
+    }
+    next(error);
+  }
+});
+
+router.get("/clinical-assistant/summary", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const summary = await buildPreSessionSummary(
+      userId,
+      request.params.patientId,
+    );
+    response.json(summary);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/clinical-assistant/evolution-draft", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const draft = await buildEvolutionDraft(userId, request.params.patientId);
+    if (!draft) {
+      return response.status(404).json({
+        error: "Registre uma sessão antes de gerar o rascunho de evolução.",
+      });
+    }
+    response.json(draft);
   } catch (error) {
     next(error);
   }

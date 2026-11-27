@@ -15,6 +15,8 @@ export default function MedicalRecord({ patientId }) {
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState(null);
+  const [isDrafting, setIsDrafting] = useState(false);
+  const [draftNotice, setDraftNotice] = useState("");
 
   const fetchRecord = useCallback(
     () => apiRequest(`/patients/${patientId}/medical-record`, getToken),
@@ -88,6 +90,36 @@ export default function MedicalRecord({ patientId }) {
     },
   ];
 
+  const generateDraft = async () => {
+    if (
+      record.evolution.trim() &&
+      !window.confirm(
+        "Substituir temporariamente o campo de evolução pelo rascunho? Ele só será salvo se você revisar e clicar em Salvar prontuário.",
+      )
+    ) {
+      return;
+    }
+    setIsDrafting(true);
+    setError("");
+    setDraftNotice("");
+    try {
+      const draft = await apiRequest(
+        `/patients/${patientId}/clinical-assistant/evolution-draft`,
+        getToken,
+        { method: "POST" },
+      );
+      setRecord((current) => ({
+        ...current,
+        evolution: draft.draft,
+      }));
+      setDraftNotice(draft.note);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsDrafting(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="p-6 text-sm text-[#958896]">Carregando prontuário...</div>
@@ -104,6 +136,30 @@ export default function MedicalRecord({ patientId }) {
           ? `Atualizado em ${new Date(savedAt).toLocaleString("pt-BR")}`
           : "Prontuário ainda não preenchido."}
       </p>
+      <div className="mt-4 rounded-xl border border-[#e4d7e6] bg-[#faf7fb] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold text-[#665866]">
+              Assistente de evolução
+            </p>
+            <p className="mt-1 text-[11px] text-[#958896]">
+              Gera um rascunho local a partir da última sessão. Nada é salvo
+              antes da revisão.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={generateDraft}
+            disabled={isDrafting}
+            className="h-9 rounded-lg border border-[#e6d9e8] bg-white px-3 text-xs font-semibold text-[#765b78] disabled:opacity-60"
+          >
+            {isDrafting ? "Gerando..." : "Gerar rascunho"}
+          </button>
+        </div>
+        {draftNotice && (
+          <p className="mt-2 text-xs text-[#63816a]">{draftNotice}</p>
+        )}
+      </div>
       <div className="mt-5 grid gap-5">
         {fields.map((field) => (
           <label

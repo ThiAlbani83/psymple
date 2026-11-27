@@ -1,14 +1,17 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAuth } from "@clerk/react";
 import {
   FaChevronLeft,
   FaChevronRight,
   FaPlus,
   FaTrash,
 } from "react-icons/fa6";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { usePatients } from "../hooks/usePatients";
 import { useAppointments } from "../hooks/useAppointments";
 import ReminderPanel from "../components/appointments/ReminderPanel";
+import ScheduleTools from "../components/appointments/ScheduleTools";
+import { apiRequest } from "../lib/api";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -21,20 +24,36 @@ function toDateKey(date) {
 
 export default function CalendarPage() {
   const navigate = useNavigate();
+  const formRef = useRef(null);
+  const { getToken } = useAuth();
+  const [searchParams] = useSearchParams();
   const today = new Date();
   const { patients } = usePatients();
   const [visibleMonth, setVisibleMonth] = useState(
     new Date(today.getFullYear(), today.getMonth(), 1),
   );
   const [selectedDate, setSelectedDate] = useState(toDateKey(today));
-  const [showForm, setShowForm] = useState(false);
-  const [patientId, setPatientId] = useState("");
+  const [showForm, setShowForm] = useState(searchParams.get("novo") === "1");
+  const [patientId, setPatientId] = useState(
+    searchParams.get("paciente") || "",
+  );
   const [time, setTime] = useState("09:00");
-  const [modality, setModality] = useState("Presencial");
+  const requestedPatient = patients.find(
+    (patient) => patient.id === patientId,
+  );
+  const [modality, setModality] = useState("");
+  const effectiveModality =
+    modality || requestedPatient?.modality || "Presencial";
   const [notes, setNotes] = useState("");
   const [reminderEnabled, setReminderEnabled] = useState(false);
   const [onlineMeetingUrl, setOnlineMeetingUrl] = useState("");
   const [openReminderId, setOpenReminderId] = useState(null);
+  const [showScheduleTools, setShowScheduleTools] = useState(false);
+  const [feeAmount, setFeeAmount] = useState("");
+  const [cancellationCharge, setCancellationCharge] = useState("");
+  const [packageId, setPackageId] = useState("");
+  const [packages, setPackages] = useState([]);
+  const [financeError, setFinanceError] = useState("");
   const {
     appointments,
     isLoading: appointmentsLoading,
@@ -44,7 +63,28 @@ export default function CalendarPage() {
     deleteAppointment,
     updateAppointmentStatus,
     updateReminderSettings,
+    reloadAppointments,
   } = useAppointments();
+
+  useEffect(() => {
+    let isActive = true;
+    const path = patientId
+      ? `/finance/packages?patientId=${encodeURIComponent(patientId)}`
+      : "/finance/packages";
+    apiRequest(path, getToken)
+      .then((data) => {
+        if (isActive) {
+          setPackages(data);
+          setFinanceError("");
+        }
+      })
+      .catch((requestError) => {
+        if (isActive) setFinanceError(requestError.message);
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [getToken, patientId]);
 
   const calendarDays = useMemo(() => {
     const year = visibleMonth.getFullYear();
@@ -101,11 +141,14 @@ export default function CalendarPage() {
       date: selectedDate,
       time,
       patientId,
-      modality,
+      modality: effectiveModality,
       notes: notes.trim() || "Consulta psicológica",
       reminderEnabled,
       reminderChannel: "whatsapp",
       onlineMeetingUrl,
+      feeAmount: Number(feeAmount || 0),
+      cancellationCharge: Number(cancellationCharge || 0),
+      packageId: packageId || null,
     });
 
     if (!created) return;
@@ -130,13 +173,34 @@ export default function CalendarPage() {
     }
   };
 
+  const toggleForm = () => {
+    if (showForm) {
+      setShowForm(false);
+      return;
+    }
+    setShowForm(true);
+    requestAnimationFrame(() => {
+      const form = formRef.current;
+      const container = form?.closest("main");
+      if (form && container) {
+        container.scrollTo({
+          top: form.offsetTop - 20,
+          behavior: "smooth",
+        });
+      }
+    });
+  };
+
   const monthLabel = visibleMonth.toLocaleDateString("pt-BR", {
     month: "long",
     year: "numeric",
   });
 
   return (
-    <main className="h-screen min-w-0 flex-1 overflow-y-auto">
+    <main
+      className="h-full min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+      style={{ scrollbarGutter: "stable" }}
+    >
       <div className="mx-auto w-full max-w-[1440px] px-5 py-7 sm:px-8 sm:py-9 lg:px-11">
         <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -149,7 +213,7 @@ export default function CalendarPage() {
           </div>
           <button
             type="button"
-            onClick={() => setShowForm((current) => !current)}
+            onClick={toggleForm}
             className="flex h-11 items-center gap-2 rounded-xl bg-[#684d6c] px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-[#583e5c]"
           >
             <FaPlus aria-hidden="true" className="text-xs" />
@@ -165,16 +229,56 @@ export default function CalendarPage() {
             {appointmentsError}
           </div>
         )}
+        {financeError && (
+          <div
+            role="alert"
+            className="mb-6 rounded-xl border border-[#f0d8d3] bg-[#fff3f0] px-4 py-3.5 text-sm text-[#9a574f]"
+          >
+            Não foi possível carregar os pacotes financeiros: {financeError}
+          </div>
+        )}
 
         {showForm && (
-          <form
-            onSubmit={handleCreateAppointment}
-            className="mb-6 rounded-2xl border border-[#f0eaf1] bg-white p-5 shadow-[0_3px_14px_rgba(74,40,64,0.03)]"
+          <section
+            ref={formRef}
+            className="mb-6 scroll-mt-5 rounded-2xl border border-[#f0eaf1] bg-white p-5 shadow-[0_3px_14px_rgba(74,40,64,0.03)]"
           >
-            <h2 className="text-base font-semibold text-[#453748]">
-              Novo agendamento
-            </h2>
-            <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-[1.2fr_1fr_0.7fr_0.8fr_1.2fr]">
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#f3eef3] pb-4">
+              <div>
+                <h2 className="text-base font-semibold text-[#453748]">
+                  {showScheduleTools
+                    ? "Agenda inteligente"
+                    : "Novo agendamento"}
+                </h2>
+                <p className="mt-1 text-xs text-[#958896]">
+                  {showScheduleTools
+                    ? "Crie recorrências, bloqueios ou use a lista de espera."
+                    : "Crie uma sessão simples para este horário."}
+                </p>
+              </div>
+              <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-[#e6d9e8] bg-[#faf7fb] px-4 py-3 text-sm font-semibold text-[#765b78]">
+                <input
+                  type="checkbox"
+                  checked={showScheduleTools}
+                  onChange={(event) =>
+                    setShowScheduleTools(event.target.checked)
+                  }
+                  className="size-4 accent-[#684d6c]"
+                />
+                Usar agenda inteligente
+              </label>
+            </div>
+
+            {showScheduleTools ? (
+              <ScheduleTools
+                patients={patients}
+                selectedDate={selectedDate}
+                selectedTime={time}
+                onChanged={reloadAppointments}
+              />
+            ) : (
+              <form onSubmit={handleCreateAppointment}>
+            <div className="mt-5 grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
               <label className="text-sm font-medium text-[#665866]">
                 Data
                 <input
@@ -189,7 +293,10 @@ export default function CalendarPage() {
                 Paciente
                 <select
                   value={patientId}
-                  onChange={(event) => setPatientId(event.target.value)}
+                  onChange={(event) => {
+                    setPatientId(event.target.value);
+                    setPackageId("");
+                  }}
                   className="mt-2 h-11 w-full rounded-xl border border-[#eee7ef] bg-white px-3.5 text-sm text-[#4c3b4e] outline-none focus:border-[#c5a6c8] focus:ring-4 focus:ring-[#f4eaf5]"
                 >
                   <option value="" disabled>
@@ -217,7 +324,7 @@ export default function CalendarPage() {
               <label className="text-sm font-medium text-[#665866]">
                 Modalidade
                 <select
-                  value={modality}
+                  value={effectiveModality}
                   onChange={(event) => setModality(event.target.value)}
                   className="mt-2 h-11 w-full rounded-xl border border-[#eee7ef] bg-white px-3.5 text-sm text-[#4c3b4e] outline-none focus:border-[#c5a6c8] focus:ring-4 focus:ring-[#f4eaf5]"
                 >
@@ -234,7 +341,53 @@ export default function CalendarPage() {
                   className="mt-2 h-11 w-full rounded-xl border border-[#eee7ef] px-3.5 text-sm text-[#4c3b4e] outline-none placeholder:text-[#ad9ead] focus:border-[#c5a6c8] focus:ring-4 focus:ring-[#f4eaf5]"
                 />
               </label>
-              <label className="flex h-11 items-center gap-3 rounded-xl border border-[#eee7ef] px-3.5 text-sm font-medium text-[#665866] md:self-end">
+              <label className="text-sm font-medium text-[#665866]">
+                Valor da sessão
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  disabled={Boolean(packageId)}
+                  value={packageId ? "0" : feeAmount}
+                  onChange={(event) => setFeeAmount(event.target.value)}
+                  placeholder="R$ 0,00"
+                  className="mt-2 h-11 w-full rounded-xl border border-[#eee7ef] px-3.5 text-sm outline-none disabled:bg-[#f5f2f5]"
+                />
+              </label>
+              <label className="text-sm font-medium text-[#665866]">
+                Cobrar cancelamento
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={cancellationCharge}
+                  onChange={(event) => setCancellationCharge(event.target.value)}
+                  placeholder="R$ 0,00"
+                  className="mt-2 h-11 w-full rounded-xl border border-[#eee7ef] px-3.5 text-sm outline-none"
+                />
+              </label>
+              <label className="text-sm font-medium text-[#665866]">
+                Pacote
+                <select
+                  value={packageId}
+                  onChange={(event) => setPackageId(event.target.value)}
+                  disabled={!patientId || packages.length === 0}
+                  className="mt-2 h-11 w-full rounded-xl border border-[#eee7ef] bg-white px-3 text-sm"
+                >
+                  <option value="">Sessão avulsa</option>
+                  {packages.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name} ({item.sessionsTotal - item.sessionsUsed} restantes)
+                      </option>
+                    ))}
+                </select>
+                {patientId && packages.length === 0 && (
+                  <span className="mt-1.5 block text-[11px] text-[#99899a]">
+                    Este paciente não possui pacote ativo.
+                  </span>
+                )}
+              </label>
+              <label className="flex min-h-11 items-center gap-3 rounded-xl border border-[#eee7ef] px-3.5 text-sm font-medium text-[#665866] md:mt-6">
                 <input
                   type="checkbox"
                   checked={reminderEnabled}
@@ -243,10 +396,10 @@ export default function CalendarPage() {
                 />
                 Lembretes automáticos
               </label>
-              <p className="flex h-11 items-center rounded-xl bg-[#eef8f0] px-3.5 text-sm font-medium text-[#477451] md:self-end">
+              <p className="flex min-h-11 items-center rounded-xl bg-[#eef8f0] px-3.5 text-sm font-medium text-[#477451] md:mt-6">
                 Envio assistido pelo WhatsApp
               </p>
-              {modality === "Online" && (
+              {effectiveModality === "Online" && (
                 <label className="text-sm font-medium text-[#665866] md:col-span-2">
                   Link da sessão online
                   <input
@@ -258,6 +411,7 @@ export default function CalendarPage() {
                   />
                 </label>
               )}
+
             </div>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -275,7 +429,9 @@ export default function CalendarPage() {
                 {isSaving ? "Agendando..." : "Agendar"}
               </button>
             </div>
-          </form>
+              </form>
+            )}
+          </section>
         )}
 
         <section>
@@ -422,6 +578,7 @@ export default function CalendarPage() {
             )}
             {selectedAppointments.map((appointment) => {
               const patient = getPatient(appointment.patientId);
+              const isBlock = appointment.kind === "block";
               const isSoonAndUnconfirmed =
                 appointment.reminderEnabled &&
                 appointment.confirmationStatus === "pending" &&
@@ -443,14 +600,16 @@ export default function CalendarPage() {
                   </div>
                   <span className="hidden h-10 w-px bg-[#eee7ef] sm:block" />
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f3e5f0] text-xs font-semibold text-[#895f80]">
-                    {patient?.initials || "PC"}
+                    {isBlock ? "BL" : patient?.initials || "PC"}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-[#4a3c4c]">
-                      {patient?.name || "Paciente"}
+                      {isBlock ? appointment.title : patient?.name || "Paciente"}
                     </p>
                     <p className="mt-1 truncate text-xs text-[#958896]">
-                      {appointment.modality} · {appointment.notes}
+                      {isBlock
+                        ? appointment.notes || "Horário indisponível"
+                        : `${appointment.modality} · ${appointment.notes}`}
                     </p>
                     {appointment.reminderEnabled && (
                       <span className="mt-1 inline-flex rounded-full bg-[#edf2fa] px-2 py-0.5 text-[11px] font-semibold text-[#6b7f9f]">
@@ -482,7 +641,7 @@ export default function CalendarPage() {
                       </span>
                     )}
                   </div>
-                  <label>
+                  {!isBlock && <label>
                     <span className="sr-only">
                       Status do agendamento de {patient?.name || "paciente"}
                     </span>
@@ -502,8 +661,8 @@ export default function CalendarPage() {
                       <option>Falta</option>
                       <option>Cancelado</option>
                     </select>
-                  </label>
-                  {appointment.status === "Agendado" && (
+                  </label>}
+                  {!isBlock && appointment.status === "Agendado" && (
                     <button
                       type="button"
                       onClick={() =>
@@ -527,7 +686,7 @@ export default function CalendarPage() {
                   >
                     <FaTrash aria-hidden="true" className="text-xs" />
                   </button>
-                  {openReminderId === appointment.id && (
+                  {!isBlock && openReminderId === appointment.id && (
                     <ReminderPanel
                       appointment={appointment}
                       isSaving={isSaving}

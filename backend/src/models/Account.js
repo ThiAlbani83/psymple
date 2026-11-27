@@ -16,6 +16,8 @@ const accountSchema = new mongoose.Schema(
       default: "trialing",
     },
     subscriptionEndsAt: { type: Date, default: null },
+    pixKey: { type: String, trim: true, default: "" },
+    pixRecipientName: { type: String, trim: true, default: "" },
   },
   { timestamps: true },
 );

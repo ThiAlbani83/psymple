@@ -5,12 +5,14 @@ import {
   FaBullseye,
   FaCalendarCheck,
   FaCheck,
+  FaChartLine,
   FaFlag,
   FaPlus,
   FaTrash,
   FaTriangleExclamation,
 } from "react-icons/fa6";
 import { apiRequest } from "../../lib/api";
+import PreSessionSummary from "./PreSessionSummary";
 
 const todayValue = () => {
   const date = new Date();
@@ -52,6 +54,11 @@ const eventStyles = {
     color: "bg-[#fff4dd] text-[#a47c35]",
     label: "Marco",
   },
+  "goal-review": {
+    icon: FaChartLine,
+    color: "bg-[#eaf2f8] text-[#557b98]",
+    label: "Revisão de meta",
+  },
 };
 
 function formatDate(date, includeYear = true) {
@@ -88,7 +95,17 @@ function GoalEditor({ goals, onChange }) {
           onClick={() =>
             onChange([
               ...goals,
-              { description: "", status: "Em andamento", targetDate: "" },
+              {
+                description: "",
+                indicator: "",
+                baseline: "",
+                targetValue: "",
+                unit: "/10",
+                reviewEveryDays: 30,
+                status: "Não iniciado",
+                targetDate: "",
+                reviews: [],
+              },
             ])
           }
           className="flex h-9 items-center gap-2 rounded-lg border border-[#e6d9e8] bg-white px-3 text-xs font-semibold text-[#765b78]"
@@ -107,54 +124,217 @@ function GoalEditor({ goals, onChange }) {
         {goals.map((goal, index) => (
           <div
             key={`${index}-${goal.targetDate}`}
-            className="grid items-end gap-3 rounded-xl border border-[#eee7ef] bg-white p-3 md:grid-cols-[minmax(0,1fr)_150px_145px_36px]"
+            className="rounded-xl border border-[#eee7ef] bg-white p-3"
           >
-            <label className="text-xs font-medium text-[#766579]">
-              Objetivo
-              <input
-                value={goal.description}
-                onChange={(event) =>
-                  updateGoal(index, "description", event.target.value)
+            <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_150px_145px_36px]">
+              <label className="text-xs font-medium text-[#766579]">
+                Objetivo
+                <input
+                  value={goal.description}
+                  onChange={(event) =>
+                    updateGoal(index, "description", event.target.value)
+                  }
+                  placeholder="Descreva o resultado desejado"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] px-3 text-sm text-[#4c3b4e] outline-none focus:border-[#c5a6c8]"
+                />
+              </label>
+              <label className="text-xs font-medium text-[#766579]">
+                Situação
+                <select
+                  value={goal.status}
+                  onChange={(event) =>
+                    updateGoal(index, "status", event.target.value)
+                  }
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] bg-white px-2 text-sm text-[#4c3b4e] outline-none focus:border-[#c5a6c8]"
+                >
+                  <option>Não iniciado</option>
+                  <option>Em andamento</option>
+                  <option>Alcançado</option>
+                  <option>Pausado</option>
+                </select>
+              </label>
+              <label className="text-xs font-medium text-[#766579]">
+                Revisão prevista
+                <input
+                  type="date"
+                  value={goal.targetDate}
+                  onChange={(event) =>
+                    updateGoal(index, "targetDate", event.target.value)
+                  }
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] px-2 text-sm text-[#4c3b4e] outline-none focus:border-[#c5a6c8]"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  onChange(goals.filter((_, goalIndex) => goalIndex !== index))
                 }
-                placeholder="Descreva o resultado desejado"
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] px-3 text-sm text-[#4c3b4e] outline-none focus:border-[#c5a6c8]"
-              />
-            </label>
-            <label className="text-xs font-medium text-[#766579]">
-              Situação
-              <select
-                value={goal.status}
-                onChange={(event) =>
-                  updateGoal(index, "status", event.target.value)
-                }
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] bg-white px-2 text-sm text-[#4c3b4e] outline-none focus:border-[#c5a6c8]"
+                aria-label={`Remover objetivo ${index + 1}`}
+                className="flex size-9 items-center justify-center rounded-lg text-[#a38da5] hover:bg-[#f8f2f9]"
               >
-                <option>Em andamento</option>
-                <option>Alcançado</option>
-                <option>Pausado</option>
-              </select>
-            </label>
-            <label className="text-xs font-medium text-[#766579]">
-              Revisão
-              <input
-                type="date"
-                value={goal.targetDate}
-                onChange={(event) =>
-                  updateGoal(index, "targetDate", event.target.value)
-                }
-                className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] px-2 text-sm text-[#4c3b4e] outline-none focus:border-[#c5a6c8]"
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() =>
-                onChange(goals.filter((_, goalIndex) => goalIndex !== index))
-              }
-              aria-label={`Remover objetivo ${index + 1}`}
-              className="flex size-9 items-center justify-center rounded-lg text-[#a38da5] hover:bg-[#f8f2f9]"
-            >
-              <FaTrash aria-hidden="true" className="text-xs" />
-            </button>
+                <FaTrash aria-hidden="true" className="text-xs" />
+              </button>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_90px_90px_90px_120px]">
+              <label className="text-xs font-medium text-[#766579]">
+                Indicador mensurável
+                <input
+                  value={goal.indicator || ""}
+                  onChange={(event) =>
+                    updateGoal(index, "indicator", event.target.value)
+                  }
+                  placeholder="Ex.: noites com sono superior a 6h"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] px-3 text-sm outline-none"
+                />
+              </label>
+              <label className="text-xs font-medium text-[#766579]">
+                Base
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.1"
+                  value={goal.baseline ?? ""}
+                  onChange={(event) =>
+                    updateGoal(index, "baseline", event.target.value)
+                  }
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] px-2 text-sm outline-none"
+                />
+              </label>
+              <label className="text-xs font-medium text-[#766579]">
+                Meta
+                <input
+                  type="number"
+                  min="0"
+                  max="10"
+                  step="0.1"
+                  value={goal.targetValue ?? ""}
+                  onChange={(event) =>
+                    updateGoal(index, "targetValue", event.target.value)
+                  }
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] px-2 text-sm outline-none"
+                />
+              </label>
+              <label className="text-xs font-medium text-[#766579]">
+                Unidade
+                <input
+                  value={goal.unit || ""}
+                  onChange={(event) => updateGoal(index, "unit", event.target.value)}
+                  placeholder="/10"
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] px-2 text-sm outline-none"
+                />
+              </label>
+              <label className="text-xs font-medium text-[#766579]">
+                Rever a cada
+                <select
+                  value={goal.reviewEveryDays || 30}
+                  onChange={(event) =>
+                    updateGoal(index, "reviewEveryDays", Number(event.target.value))
+                  }
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] bg-white px-2 text-sm"
+                >
+                  <option value="7">7 dias</option>
+                  <option value="14">14 dias</option>
+                  <option value="30">30 dias</option>
+                  <option value="60">60 dias</option>
+                  <option value="90">90 dias</option>
+                </select>
+              </label>
+            </div>
+            <div className="mt-3 border-t border-[#f3eef3] pt-3">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-[#766579]">
+                  Avaliações periódicas
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateGoal(index, "reviews", [
+                      ...(goal.reviews || []),
+                      { date: todayValue(), value: "", note: "" },
+                    ])
+                  }
+                  className="text-xs font-semibold text-[#765b78]"
+                >
+                  + Nova avaliação
+                </button>
+              </div>
+              {(goal.reviews || []).map((review, reviewIndex) => (
+                <div
+                  key={`${review.date}-${reviewIndex}`}
+                  className="mt-2 grid items-end gap-2 sm:grid-cols-[135px_90px_minmax(0,1fr)_32px]"
+                >
+                  <input
+                    type="date"
+                    value={review.date}
+                    onChange={(event) =>
+                      updateGoal(
+                        index,
+                        "reviews",
+                        goal.reviews.map((item, itemIndex) =>
+                          itemIndex === reviewIndex
+                            ? { ...item, date: event.target.value }
+                            : item,
+                        ),
+                      )
+                    }
+                    className="h-9 rounded-lg border border-[#eee7ef] px-2 text-xs"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    step="0.1"
+                    value={review.value}
+                    onChange={(event) =>
+                      updateGoal(
+                        index,
+                        "reviews",
+                        goal.reviews.map((item, itemIndex) =>
+                          itemIndex === reviewIndex
+                            ? { ...item, value: event.target.value }
+                            : item,
+                        ),
+                      )
+                    }
+                    placeholder="Valor"
+                    className="h-9 rounded-lg border border-[#eee7ef] px-2 text-xs"
+                  />
+                  <input
+                    value={review.note}
+                    onChange={(event) =>
+                      updateGoal(
+                        index,
+                        "reviews",
+                        goal.reviews.map((item, itemIndex) =>
+                          itemIndex === reviewIndex
+                            ? { ...item, note: event.target.value }
+                            : item,
+                        ),
+                      )
+                    }
+                    placeholder="Observação da revisão"
+                    className="h-9 rounded-lg border border-[#eee7ef] px-3 text-xs"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateGoal(
+                        index,
+                        "reviews",
+                        goal.reviews.filter(
+                          (_, itemIndex) => itemIndex !== reviewIndex,
+                        ),
+                      )
+                    }
+                    aria-label="Remover avaliação"
+                    className="flex size-8 items-center justify-center text-[#a38da5]"
+                  >
+                    <FaTrash aria-hidden="true" className="text-[10px]" />
+                  </button>
+                </div>
+              ))}
+            </div>
           </div>
         ))}
       </div>
@@ -325,6 +505,16 @@ export default function ClinicalJourney({ patientId }) {
   const saveJourney = async () => {
     if (
       draftGoals.some((goal) => !goal.description.trim()) ||
+      draftGoals.some((goal) =>
+        (goal.reviews || []).some(
+          (review) =>
+            !review.date ||
+            review.value === "" ||
+            Number.isNaN(Number(review.value)) ||
+            Number(review.value) < 0 ||
+            Number(review.value) > 10,
+        ),
+      ) ||
       draftMilestones.some(
         (milestone) => !milestone.title.trim() || !milestone.date,
       )
@@ -379,6 +569,7 @@ export default function ClinicalJourney({ patientId }) {
 
   return (
     <div className="p-5 sm:p-6">
+      <PreSessionSummary patientId={patientId} />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold text-[#453748]">
@@ -476,9 +667,60 @@ export default function ClinicalJourney({ patientId }) {
                   <p className="mt-3 text-sm font-medium leading-5 text-[#59475c]">
                     {goal.description}
                   </p>
+                  {goal.indicator && (
+                    <div className="mt-3 rounded-xl bg-white p-3">
+                      <p className="text-[11px] font-semibold text-[#958896]">
+                        {goal.indicator}
+                      </p>
+                      <div className="mt-2 flex items-end justify-between gap-3">
+                        <div>
+                          <p className="text-lg font-semibold text-[#453748]">
+                            {goal.reviews?.length
+                              ? goal.reviews[goal.reviews.length - 1].value
+                              : (goal.baseline ?? "—")}{" "}
+                            <span className="text-xs font-medium text-[#958896]">
+                              {goal.unit}
+                            </span>
+                          </p>
+                          <p className="text-[10px] text-[#a092a2]">
+                            {goal.reviews?.length
+                              ? "Última avaliação"
+                              : "Linha de base"}
+                          </p>
+                        </div>
+                        {goal.targetValue != null && (
+                          <p className="text-right text-xs text-[#665866]">
+                            Meta
+                            <br />
+                            <span className="font-semibold">
+                              {goal.targetValue} {goal.unit}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+                      {!!goal.reviews?.length && (
+                        <div className="mt-3 flex h-12 items-end gap-1.5">
+                          {goal.reviews.slice(-8).map((review, reviewIndex) => (
+                            <div
+                              key={`${review.date}-${reviewIndex}`}
+                              className="flex flex-1 items-end rounded-t bg-[#f3eef3]"
+                              title={`${formatDate(review.date)}: ${review.value} ${goal.unit}`}
+                            >
+                              <span
+                                className="w-full rounded-t bg-[#9e78a2]"
+                                style={{
+                                  height: `${Math.max(8, (review.value / 10) * 100)}%`,
+                                }}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {goal.targetDate && (
                     <p className="mt-2 text-xs text-[#958896]">
-                      Revisar em {formatDate(goal.targetDate)}
+                      Próxima revisão em {formatDate(goal.targetDate)}
                     </p>
                   )}
                 </article>
@@ -568,6 +810,19 @@ export default function ClinicalJourney({ patientId }) {
                           <p className="mt-3 text-sm leading-6 text-[#665866]">
                             {event.summary}
                           </p>
+                        )}
+                        {event.goalValue != null && (
+                          <div className="mt-3 rounded-xl bg-[#eef5f9] p-3">
+                            <p className="text-[11px] font-semibold text-[#557b98]">
+                              {event.goalIndicator || "Indicador"}
+                            </p>
+                            <p className="mt-1 text-lg font-semibold text-[#45677e]">
+                              {event.goalValue}{" "}
+                              <span className="text-xs font-medium">
+                                {event.goalUnit}
+                              </span>
+                            </p>
+                          </div>
                         )}
                         {event.interventions && (
                           <div className="mt-3">

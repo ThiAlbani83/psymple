@@ -1,4 +1,5 @@
 import { formatSessionDate } from "../../utils/formatSessionDate";
+import SessionTemplatePicker from "./SessionTemplatePicker";
 
 const clinicalFields = [
   ["summary", "Resumo da sessão", "Descreva o objetivo e o desenvolvimento da sessão."],
@@ -13,6 +14,7 @@ export default function SessionFormFields({ draft, onChange }) {
 
   return (
     <>
+      <SessionTemplatePicker draft={draft} onChange={onChange} />
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium text-[#665866]">
           Data

@@ -23,7 +23,7 @@ const Navbar = ({ account }) => {
   return (
     <aside
       aria-label="Menu lateral"
-      className={`sticky top-0 flex h-screen shrink-0 flex-col overflow-hidden border-r border-[#eadfed] bg-white transition-[width] duration-300 ease-in-out ${
+      className={`fixed inset-y-0 left-0 z-20 flex h-dvh shrink-0 flex-col overflow-hidden border-r border-[#eadfed] bg-white transition-[width] duration-300 ease-in-out md:static ${
         isCollapsed ? "w-20" : "w-64"
       }`}
     >
@@ -45,7 +45,10 @@ const Navbar = ({ account }) => {
         )}
       </div>
 
-      <nav id="sidebar-menu" className="flex-1 px-3 py-8">
+      <nav
+        id="sidebar-menu"
+        className="min-h-0 flex-1 overflow-y-auto px-3 py-8"
+      >
         <Menu isCollapsed={isCollapsed} />
       </nav>
 

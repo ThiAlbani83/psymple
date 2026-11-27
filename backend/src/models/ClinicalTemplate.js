@@ -1,0 +1,44 @@
+import mongoose from "mongoose";
+
+const clinicalTemplateSchema = new mongoose.Schema(
+  {
+    ownerId: { type: String, required: true, index: true },
+    name: { type: String, required: true, trim: true, maxlength: 120 },
+    approach: {
+      type: String,
+      enum: [
+        "TCC",
+        "Psicanálise",
+        "Humanista",
+        "Infantil",
+        "Primeira consulta",
+        "Avaliação de alta",
+        "Personalizado",
+      ],
+      default: "Personalizado",
+    },
+    summary: { type: String, trim: true, default: "" },
+    interventions: { type: String, trim: true, default: "" },
+    observations: { type: String, trim: true, default: "" },
+    plan: { type: String, trim: true, default: "" },
+    isPreset: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+);
+
+clinicalTemplateSchema.index({ ownerId: 1, name: 1 }, { unique: true });
+
+clinicalTemplateSchema.set("toJSON", {
+  transform(_document, template) {
+    template.id = template._id.toString();
+    delete template._id;
+    delete template.__v;
+    delete template.ownerId;
+    return template;
+  },
+});
+
+export const ClinicalTemplate = mongoose.model(
+  "ClinicalTemplate",
+  clinicalTemplateSchema,
+);

@@ -3,12 +3,22 @@ import {
   FaCalendarDays,
   FaHouse,
   FaUserGroup,
+  FaFileLines,
+  FaClipboardQuestion,
+  FaWallet,
 } from "react-icons/fa6";
 
 const menuItems = [
   { label: "Visão Geral", icon: FaHouse, to: "/" },
   { label: "Pacientes", icon: FaUserGroup, to: "/pacientes" },
   { label: "Calendário", icon: FaCalendarDays, to: "/calendario" },
+  { label: "Financeiro", icon: FaWallet, to: "/financeiro" },
+  { label: "Modelos clínicos", icon: FaFileLines, to: "/modelos" },
+  {
+    label: "Modelos de anamnese",
+    icon: FaClipboardQuestion,
+    to: "/modelos-anamnese",
+  },
 ];
 
 const Menu = ({ isCollapsed }) => {

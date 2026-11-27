@@ -130,7 +130,7 @@ router.get("/", async (request, response, next) => {
       patients.map((patient) => {
         const patientAppointments = appointments.filter(
           (appointment) =>
-            appointment.patientId.toString() === patient._id.toString(),
+            appointment.patientId?.toString() === patient._id.toString(),
         );
         const upcoming = patientAppointments.find(
           (appointment) =>

@@ -144,6 +144,21 @@ export function useAppointments({ from, to } = {}) {
     }
   };
 
+  const reloadAppointments = useCallback(async () => {
+    setIsLoading(true);
+    setError("");
+    try {
+      const data = await fetchAppointments();
+      setAppointments(data);
+      return data;
+    } catch (requestError) {
+      setError(requestError.message);
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [fetchAppointments]);
+
   return {
     appointments,
     isLoading,
@@ -153,5 +168,6 @@ export function useAppointments({ from, to } = {}) {
     deleteAppointment,
     updateAppointmentStatus,
     updateReminderSettings,
+    reloadAppointments,
   };
 }

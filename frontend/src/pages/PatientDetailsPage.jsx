@@ -9,6 +9,7 @@ import SessionList from "../components/patients/SessionList";
 import PatientSidebar from "../components/patients/PatientSidebar";
 import EditPatientForm from "../components/patients/EditPatientForm";
 import ClinicalJourney from "../components/patients/ClinicalJourney";
+import Anamnesis from "../components/patients/Anamnesis";
 
 function PatientDetailsPage() {
   const { patientId } = useParams();
@@ -107,6 +108,7 @@ function PatientDetailsPage() {
               {[
                 ["jornada", "Jornada clínica"],
                 ["prontuario", "Prontuário"],
+                ["anamnese", "Anamnese"],
                 ["sessoes", "Sessões"],
                 ["dados", "Dados cadastrais"],
               ].map(([id, label]) => (
@@ -129,6 +131,8 @@ function PatientDetailsPage() {
               <ClinicalJourney patientId={patientId} />
             ) : activeTab === "prontuario" ? (
               <MedicalRecord patientId={patientId} />
+            ) : activeTab === "anamnese" ? (
+              <Anamnesis patientId={patientId} />
             ) : activeTab === "sessoes" ? (
               <SessionList {...sessionState} />
             ) : (

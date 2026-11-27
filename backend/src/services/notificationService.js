@@ -3,6 +3,9 @@ import { env } from "../config/env.js";
 import { Appointment } from "../models/Appointment.js";
 import { Communication } from "../models/Communication.js";
 import { Patient } from "../models/Patient.js";
+import { Account } from "../models/Account.js";
+import { PatientPackage } from "../models/PatientPackage.js";
+import { FinancialEntry } from "../models/FinancialEntry.js";
 
 const minute = 60 * 1000;
 const hour = 60 * minute;
@@ -27,7 +30,14 @@ function reminderLinks(appointment) {
   };
 }
 
-function buildMessage(appointment, patient, kind) {
+function money(value) {
+  return new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+  }).format(Number(value || 0));
+}
+
+function buildMessage(appointment, patient, kind, payment) {
   const date = formatAppointmentDate(appointment);
   const links = reminderLinks(appointment);
   const recipient = patient.isMinor ? patient.legalGuardian?.name : patient.name;
@@ -48,9 +58,62 @@ function buildMessage(appointment, patient, kind) {
     ...(appointment.modality === "Online" && appointment.onlineMeetingUrl
       ? [`Acesse a sessão: ${appointment.onlineMeetingUrl}`]
       : []),
+    ...(payment?.amount > 0
+      ? [`Valor da ${payment.label || "sessão"}: ${money(payment.amount)}`]
+      : []),
+    ...(payment?.pixKey && payment?.amount > 0
+      ? [
+          `Pagamento: Pix`,
+          `Chave: ${payment.pixKey}`,
+          ...(payment.pixRecipientName
+            ? [`Titular: ${payment.pixRecipientName}`]
+            : []),
+        ]
+      : []),
     `Confirmar: ${links.confirm}`,
     `Solicitar reagendamento: ${links.reschedule}`,
   ].join("\n");
+}
+
+async function paymentDetails(appointment) {
+  const account = await Account.findOne({ ownerId: appointment.ownerId });
+  if (appointment.packageId) {
+    const packageItem = await PatientPackage.findById(appointment.packageId);
+    const pendingPackagePayment =
+      (packageItem?.totalAmount || 0) - (packageItem?.paidAmount || 0);
+    const pendingInstallment = await FinancialEntry.findOne({
+      ownerId: appointment.ownerId,
+      packageId: appointment.packageId,
+      status: "pending",
+    }).sort({ dueDate: 1 });
+    return {
+      amount: pendingInstallment?.amount || pendingPackagePayment,
+      label: packageItem?.name
+        ? `sessão do pacote ${packageItem.name}`
+        : "sessão do pacote",
+      pixKey: account?.pixKey,
+      pixRecipientName: account?.pixRecipientName,
+    };
+  }
+
+  const entry = await FinancialEntry.findOne({
+    ownerId: appointment.ownerId,
+    appointmentId: appointment._id,
+  }).sort({ createdAt: -1 });
+  if (entry && entry.status !== "pending") {
+    return {
+      amount: 0,
+      label: "sessão",
+      pixKey: account?.pixKey,
+      pixRecipientName: account?.pixRecipientName,
+    };
+  }
+  return {
+    amount: entry?.amount || appointment.feeAmount || 0,
+    label: "sessão",
+    pixKey: account?.pixKey,
+    pixRecipientName: account?.pixRecipientName,
+  };
 }
 
 function normalizeBrazilianPhone(phone) {
@@ -73,7 +136,8 @@ async function prepareCommunication(appointment, kind) {
   });
   if (!patient) return null;
 
-  const message = buildMessage(appointment, patient, kind);
+  const payment = await paymentDetails(appointment);
+  const message = buildMessage(appointment, patient, kind, payment);
   const notificationKey = `${appointment.id}:${kind}`;
   const communication = {
     ownerId: appointment.ownerId,
@@ -140,7 +204,8 @@ export async function getWhatsAppDraft(appointment) {
     throw new Error("O paciente não possui telefone cadastrado.");
   }
 
-  const message = buildMessage(appointment, patient, "manual");
+  const payment = await paymentDetails(appointment);
+  const message = buildMessage(appointment, patient, "manual", payment);
   return {
     message,
     whatsappUrl: whatsappUrl(patient, message),

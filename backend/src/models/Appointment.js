@@ -7,7 +7,7 @@ const appointmentSchema = new mongoose.Schema(
     patientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Patient",
-      required: true,
+      default: null,
       index: true,
     },
     date: {
@@ -30,6 +30,18 @@ const appointmentSchema = new mongoose.Schema(
       enum: ["Agendado", "Realizado", "Falta", "Cancelado"],
       default: "Agendado",
     },
+    kind: {
+      type: String,
+      enum: ["appointment", "block"],
+      default: "appointment",
+    },
+    title: { type: String, trim: true, default: "" },
+    seriesId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "AppointmentSeries",
+      index: true,
+      default: null,
+    },
     completedAt: { type: Date },
     notes: { type: String, trim: true, default: "" },
     onlineMeetingUrl: { type: String, trim: true, default: "" },
@@ -49,23 +61,37 @@ const appointmentSchema = new mongoose.Schema(
       type: String,
       default: () => randomUUID(),
       select: false,
-      index: { unique: true },
+      index: { unique: true, sparse: true },
     },
     confirmationNote: { type: String, trim: true, default: "" },
     unconfirmedAlertAt: { type: Date },
+    pausedBySeries: { type: Boolean, default: false },
+    feeAmount: { type: Number, min: 0, default: 0 },
+    cancellationCharge: { type: Number, min: 0, default: 0 },
+    packageId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "PatientPackage",
+      default: null,
+    },
   },
   { timestamps: true },
 );
 
 appointmentSchema.index(
   { ownerId: 1, date: 1, time: 1 },
-  { unique: true },
+  {
+    name: "active_appointment_slot",
+    unique: true,
+    partialFilterExpression: {
+      status: "Agendado",
+    },
+  },
 );
 
 appointmentSchema.set("toJSON", {
   transform(_document, appointment) {
     appointment.id = appointment._id.toString();
-    appointment.patientId = appointment.patientId.toString();
+    appointment.patientId = appointment.patientId?.toString() || null;
     delete appointment._id;
     delete appointment.__v;
     delete appointment.ownerId;

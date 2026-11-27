@@ -6,6 +6,10 @@ import protectedRoutes from "./routes/protected.js";
 import patientRoutes from "./routes/patients.js";
 import appointmentRoutes from "./routes/appointments.js";
 import appointmentResponseRoutes from "./routes/appointmentResponses.js";
+import scheduleManagementRoutes from "./routes/scheduleManagement.js";
+import clinicalTemplateRoutes from "./routes/clinicalTemplates.js";
+import anamnesisTemplateRoutes from "./routes/anamnesisTemplates.js";
+import financeRoutes from "./routes/finance.js";
 
 export const app = express();
 
@@ -32,6 +36,10 @@ app.use("/api", protectedRoutes);
 app.use("/api/appointment-responses", appointmentResponseRoutes);
 app.use("/api/patients", patientRoutes);
 app.use("/api/appointments", appointmentRoutes);
+app.use("/api/schedule", scheduleManagementRoutes);
+app.use("/api/clinical-templates", clinicalTemplateRoutes);
+app.use("/api/anamnesis-templates", anamnesisTemplateRoutes);
+app.use("/api/finance", financeRoutes);
 
 app.use((error, _request, response, _next) => {
   console.error(error);

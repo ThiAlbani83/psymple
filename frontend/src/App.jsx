@@ -10,14 +10,19 @@ import AuthPage from "./pages/AuthPage";
 import SubscriptionPage from "./pages/SubscriptionPage";
 import { Outlet } from "react-router-dom";
 import AppointmentResponsePage from "./pages/AppointmentResponsePage";
+import ClinicalTemplatesPage from "./pages/ClinicalTemplatesPage";
+import AnamnesisTemplatesPage from "./pages/AnamnesisTemplatesPage";
+import FinancePage from "./pages/FinancePage";
 
 function AppLayout() {
   const { account } = useOutletContext();
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#faf8fb]">
+    <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[#faf8fb]">
       <Navbar account={account} />
-      <Outlet />
+      <div className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden pl-20 md:pl-0">
+        <Outlet />
+      </div>
     </div>
   );
 }
@@ -39,6 +44,12 @@ function App() {
           <Route path="/pacientes/novo" element={<NewPatientPage />} />
           <Route path="/pacientes/:patientId" element={<PatientDetailsPage />} />
           <Route path="/calendario" element={<CalendarPage />} />
+          <Route path="/modelos" element={<ClinicalTemplatesPage />} />
+          <Route
+            path="/modelos-anamnese"
+            element={<AnamnesisTemplatesPage />}
+          />
+          <Route path="/financeiro" element={<FinancePage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

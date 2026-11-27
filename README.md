@@ -89,6 +89,53 @@ o telefone do paciente ou responsável e a mensagem já codificada. O profission
 permanece responsável por revisar e enviar. A funcionalidade registra os estados
 `prepared` e `opened`; não registra entrega automática.
 
+## Agenda recorrente inteligente
+
+No calendário, **Agenda inteligente** permite:
+
+- Criar séries semanais, quinzenais ou mensais em lote;
+- Validar toda a série antes da criação e exibir conflitos;
+- Bloquear horários;
+- Pausar e reativar sessões futuras de uma série;
+- Adicionar pacientes à lista de espera;
+- Sugestões de vagas a partir dos dias e período preferidos;
+- Preencher uma vaga diretamente a partir da lista de espera.
+
+Horários bloqueados, sessões agendadas e recorrências usam o mesmo mecanismo de
+conflito. Cancelar ou realizar uma sessão libera sua posição para novas
+ocupações, enquanto o histórico continua registrado.
+
+## Modelos clínicos e notas rápidas
+
+A página **Modelos clínicos** disponibiliza estruturas iniciais para TCC,
+Psicanálise, Humanista, acompanhamento infantil, primeira consulta e avaliação
+de alta. Os modelos padrão podem ser duplicados e personalizados; modelos
+personalizados podem ser criados, editados e excluídos.
+
+Durante a criação ou edição de uma sessão, o profissional seleciona um modelo
+e o aplica aos campos vazios. O conteúdo já escrito é preservado, evitando
+sobrescrita acidental.
+
+## Plano terapêutico mensurável
+
+A jornada clínica acompanha objetivos terapêuticos com linha de base, indicador,
+unidade, meta, situação e periodicidade de revisão. Cada objetivo mantém
+avaliações datadas de 0 a 10, exibidas em mini-histórico e na linha do tempo.
+Registros antigos continuam válidos e recebem os novos campos apenas quando
+forem editados.
+
+## Resumo pré-sessão assistido
+
+A jornada clínica possui um assistente local que sintetiza a última sessão,
+tarefas combinadas, temas recorrentes, pendências e observações importantes.
+O processamento usa apenas os registros do profissional e não envia dados
+clínicos para provedores externos.
+
+O prontuário também pode gerar um rascunho de evolução a partir da última
+sessão. O texto aparece no campo editável e só é persistido quando o profissional
+revisa e clica em **Salvar prontuário**. A síntese não emite diagnóstico,
+prognóstico ou decisão clínica automática.
+
 ## Deploy do backend no Render
 
 O repositório inclui [render.yaml](./render.yaml) para criar o serviço web.
@@ -119,3 +166,29 @@ risco, ou um serviço de saída/provedor com IP estático.
 O serviço gratuito pode entrar em suspensão após inatividade. Enquanto a API
 estiver suspensa, os lembretes assistidos não são preparados em segundo plano;
 ao retornar, o processador volta a conferir os horários pendentes.
+## Anamnese
+
+A página **Modelos de anamnese** disponibiliza roteiros para avaliação adulta,
+primeira consulta, acompanhamento infantil e contexto familiar. Os modelos
+padrão podem ser personalizados em cópias; modelos próprios podem ser criados,
+editados e excluídos.
+
+No perfil do paciente, a aba **Anamnese** permite selecionar um modelo, preencher
+suas seções e manter registros históricos editáveis. Cada registro preserva o
+nome e a estrutura do modelo usado.
+
+## Gestão financeira
+
+O módulo **Financeiro** controla valor por sessão, cobrança de cancelamentos,
+pacotes, pagamentos pendentes e mensalidades. Os agendamentos podem ser avulsos
+ou vinculados a pacotes ativos; sessões realizadas e faltas consomem sessões do
+pacote.
+
+Pagamentos podem ser marcados como pendentes, pagos ou isentos. Pagamentos
+recebidos geram número de recibo e podem ser impressos. O dashboard mostra
+recebido no mês, saldo pendente e previsão de receita considerando sessões
+agendadas.
+
+Em **Financeiro**, o profissional pode salvar sua chave Pix e o nome do titular.
+Essa configuração é incluída nos lembretes assistidos de sessões avulsas com
+valor ou sessões vinculadas a pacote, sem exposição em rotas públicas.

@@ -6,6 +6,8 @@ import { Appointment } from "../models/Appointment.js";
 import { Patient } from "../models/Patient.js";
 import { Session } from "../models/Session.js";
 import { Communication } from "../models/Communication.js";
+import { FinancialEntry } from "../models/FinancialEntry.js";
+import { PatientPackage } from "../models/PatientPackage.js";
 import { requireApiAuth } from "../middleware/requireApiAuth.js";
 import { requireEntitlement } from "../middleware/requireEntitlement.js";
 import {
@@ -73,6 +75,29 @@ router.post("/", async (request, response, next) => {
           "Registre o consentimento do paciente para WhatsApp antes de ativar lembretes.",
       });
     }
+    const feeAmount = Number(request.body.feeAmount || 0);
+    const cancellationCharge = Number(request.body.cancellationCharge || 0);
+    if (
+      !Number.isFinite(feeAmount) ||
+      feeAmount < 0 ||
+      !Number.isFinite(cancellationCharge) ||
+      cancellationCharge < 0
+    ) {
+      return response.status(400).json({ error: "Valores financeiros inválidos." });
+    }
+
+    let packageItem = null;
+    if (request.body.packageId) {
+      packageItem = await PatientPackage.findOne({
+        _id: request.body.packageId,
+        ownerId: userId,
+        patientId,
+        status: "active",
+      });
+      if (!packageItem || packageItem.sessionsUsed >= packageItem.sessionsTotal) {
+        return response.status(409).json({ error: "Pacote indisponível ou sem sessões." });
+      }
+    }
 
     const appointment = await Appointment.create({
       ownerId: userId,
@@ -86,7 +111,21 @@ router.post("/", async (request, response, next) => {
       reminderEnabled: Boolean(request.body.reminderEnabled),
       reminderChannel: "whatsapp",
       confirmationToken: randomUUID(),
+      feeAmount: packageItem ? 0 : feeAmount,
+      cancellationCharge,
+      packageId: packageItem?._id || null,
     });
+    if (appointment.feeAmount > 0) {
+      await FinancialEntry.create({
+        ownerId: userId,
+        patientId,
+        appointmentId: appointment._id,
+        description: `Sessão em ${appointment.date} às ${appointment.time}`,
+        kind: "session",
+        amount: appointment.feeAmount,
+        dueDate: appointment.date,
+      });
+    }
 
     return response.status(201).json(appointment);
   } catch (error) {
@@ -259,6 +298,15 @@ router.patch("/:appointmentId/status", async (request, response, next) => {
     }
 
     const { userId } = getAuth(request);
+    const previousAppointment = await Appointment.findOne({
+      _id: request.params.appointmentId,
+      ownerId: userId,
+    });
+    if (!previousAppointment) {
+      return response
+        .status(404)
+        .json({ error: "Agendamento não encontrado." });
+    }
     const appointment = await Appointment.findOneAndUpdate(
       {
         _id: request.params.appointmentId,
@@ -278,6 +326,82 @@ router.patch("/:appointmentId/status", async (request, response, next) => {
       return response
         .status(404)
         .json({ error: "Agendamento não encontrado." });
+    }
+
+    if (appointment.kind === "appointment") {
+      if (appointment.packageId) {
+        const packageItem = await PatientPackage.findOne({
+          _id: appointment.packageId,
+          ownerId: userId,
+        });
+        if (packageItem) {
+          const consumedBefore = ["Realizado", "Falta"].includes(
+            previousAppointment.status,
+          );
+          const consumedNow = ["Realizado", "Falta"].includes(status);
+          if (!consumedBefore && consumedNow) {
+            packageItem.sessionsUsed = Math.min(
+              packageItem.sessionsTotal,
+              packageItem.sessionsUsed + 1,
+            );
+          } else if (consumedBefore && !consumedNow) {
+            packageItem.sessionsUsed = Math.max(
+              0,
+              packageItem.sessionsUsed - 1,
+            );
+          }
+          packageItem.status =
+            packageItem.sessionsUsed >= packageItem.sessionsTotal
+              ? "completed"
+              : "active";
+          await packageItem.save();
+        }
+      }
+
+      if (status === "Cancelado") {
+        const existing = await FinancialEntry.findOne({
+          ownerId: userId,
+          appointmentId: appointment._id,
+          kind: "session",
+        });
+        if (existing && appointment.cancellationCharge <= 0) {
+          existing.status = "waived";
+          await existing.save();
+        } else if (existing) {
+          existing.kind = "cancellation";
+          existing.description = `Cancelamento de sessão em ${appointment.date}`;
+          existing.amount = appointment.cancellationCharge;
+          await existing.save();
+        } else if (appointment.cancellationCharge > 0) {
+          await FinancialEntry.create({
+            ownerId: userId,
+            patientId: appointment.patientId,
+            appointmentId: appointment._id,
+            description: `Cancelamento de sessão em ${appointment.date}`,
+            kind: "cancellation",
+            amount: appointment.cancellationCharge,
+            dueDate: appointment.date,
+          });
+        }
+      } else {
+        const cancellation = await FinancialEntry.findOne({
+          ownerId: userId,
+          appointmentId: appointment._id,
+          kind: "cancellation",
+        });
+        if (cancellation) {
+          if (appointment.feeAmount > 0) {
+            cancellation.kind = "session";
+            cancellation.description = `Sessão em ${appointment.date} às ${appointment.time}`;
+            cancellation.amount = appointment.feeAmount;
+            cancellation.status = "pending";
+            await cancellation.save();
+          } else {
+            cancellation.status = "waived";
+            await cancellation.save();
+          }
+        }
+      }
     }
 
     if (status !== "Realizado") {

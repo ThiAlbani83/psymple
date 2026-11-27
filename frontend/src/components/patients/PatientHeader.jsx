@@ -27,13 +27,13 @@ export default function PatientHeader({ patient }) {
             </p>
           </div>
         </div>
-        <button
-          type="button"
+        <Link
+          to={`/calendario?novo=1&paciente=${patient.id}`}
           className="flex h-11 items-center gap-2 rounded-xl border border-[#eee7ef] bg-white px-4 text-sm font-semibold text-[#765b78] transition hover:bg-[#faf7fb]"
         >
           <FaCalendarDays aria-hidden="true" className="text-xs" />
           Agendar sessão
-        </button>
+        </Link>
       </header>
     </>
   );

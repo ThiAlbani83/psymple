@@ -1,11 +1,14 @@
-import { useUser } from "@clerk/react";
+import { useAuth, useUser } from "@clerk/react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { usePatients } from "../hooks/usePatients";
 import { useAppointments } from "../hooks/useAppointments";
+import { apiRequest } from "../lib/api";
 import {
   FaArrowRight, FaArrowTrendUp, FaBell, FaCalendarCheck, FaCalendarDays,
   FaCaretDown, FaCircleCheck, FaClock, FaEllipsis, FaMagnifyingGlass,
   FaPlus, FaUserGroup,
+  FaWallet,
 } from "react-icons/fa6";
 
 function StatCard({ icon: Icon, label, value, note, accent }) {
@@ -42,8 +45,28 @@ function StatCard({ icon: Icon, label, value, note, accent }) {
 function Dashboard() {
   const navigate = useNavigate();
   const { user } = useUser();
+  const { getToken } = useAuth();
   const { patients, error: patientsError } = usePatients();
   const { appointments, error: appointmentsError } = useAppointments();
+  const [finance, setFinance] = useState(null);
+  useEffect(() => {
+    let isActive = true;
+    apiRequest("/finance", getToken)
+      .then((data) => {
+        if (isActive) setFinance(data);
+      })
+      .catch((requestError) => {
+        console.error("Não foi possível carregar os indicadores financeiros:", requestError);
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [getToken]);
+  const money = (value) =>
+    new Intl.NumberFormat("pt-BR", {
+      style: "currency",
+      currency: "BRL",
+    }).format(Number(value || 0));
   const now = new Date();
   const activePatients = patients.filter(
     (patient) => patient.status === "Ativo",
@@ -269,6 +292,32 @@ function Dashboard() {
                   }`
             }
             accent="bg-[#eaf3ec] text-[#63856c]"
+          />
+        </section>
+        <section
+          aria-label="Indicadores financeiros"
+          className="mt-4 grid gap-4 sm:grid-cols-3"
+        >
+          <StatCard
+            icon={FaWallet}
+            label="Recebido no mês"
+            value={finance ? money(finance.received) : "—"}
+            note="pagamentos"
+            accent="bg-[#edf5ef] text-[#63856c]"
+          />
+          <StatCard
+            icon={FaWallet}
+            label="Pagamentos pendentes"
+            value={finance ? money(finance.pending) : "—"}
+            note="em aberto"
+            accent="bg-[#fbf0e4] text-[#ad8050]"
+          />
+          <StatCard
+            icon={FaArrowTrendUp}
+            label="Previsão mensal"
+            value={finance ? money(finance.forecast) : "—"}
+            note="inclui agenda"
+            accent="bg-[#edf2fa] text-[#6480aa]"
           />
         </section>
 
