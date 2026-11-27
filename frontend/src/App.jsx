@@ -1,0 +1,49 @@
+import Navbar from "./components/Navbar";
+import ProtectedRoute from "./components/ProtectedRoute";
+import { Navigate, Route, Routes, useOutletContext } from "react-router-dom";
+import DashboardPage from "./pages/DashboardPage";
+import PatientsPage from "./pages/PatientsPage";
+import NewPatientPage from "./pages/NewPatientPage";
+import PatientDetailsPage from "./pages/PatientDetailsPage";
+import CalendarPage from "./pages/CalendarPage";
+import AuthPage from "./pages/AuthPage";
+import SubscriptionPage from "./pages/SubscriptionPage";
+import { Outlet } from "react-router-dom";
+import AppointmentResponsePage from "./pages/AppointmentResponsePage";
+
+function AppLayout() {
+  const { account } = useOutletContext();
+
+  return (
+    <div className="flex h-screen overflow-hidden bg-[#faf8fb]">
+      <Navbar account={account} />
+      <Outlet />
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/entrar/*" element={<AuthPage mode="sign-in" />} />
+      <Route path="/cadastro/*" element={<AuthPage mode="sign-up" />} />
+      <Route path="/assinatura" element={<SubscriptionPage />} />
+      <Route
+        path="/agendamento/:token"
+        element={<AppointmentResponsePage />}
+      />
+      <Route element={<ProtectedRoute />}>
+        <Route element={<AppLayout />}>
+          <Route path="/" element={<DashboardPage />} />
+          <Route path="/pacientes" element={<PatientsPage />} />
+          <Route path="/pacientes/novo" element={<NewPatientPage />} />
+          <Route path="/pacientes/:patientId" element={<PatientDetailsPage />} />
+          <Route path="/calendario" element={<CalendarPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Route>
+    </Routes>
+  );
+}
+
+export default App;

@@ -1,0 +1,121 @@
+# Psych
+
+Aplicação de gestão para consultórios psicológicos organizada em um monorepo:
+
+- `frontend/`: React, Vite e Clerk.
+- `backend/`: API Node.js, Express, Clerk e MongoDB/Mongoose.
+
+## Desenvolvimento
+
+Instale todas as dependências na raiz:
+
+```sh
+npm install
+```
+
+Prepare os ambientes:
+
+- Copie `frontend/.env.example` para `frontend/.env`.
+- Copie `backend/.env.example` para `backend/.env`.
+- Preencha as variáveis indicadas em cada arquivo.
+
+Execute frontend e backend em terminais separados:
+
+```sh
+npm run dev:frontend
+npm run dev:backend
+```
+
+## Trial e assinatura
+
+No primeiro acesso autenticado, o backend cria a conta de assinatura do usuário
+com sete dias de avaliação. Esse registro é imutável quanto à data inicial,
+portanto novos acessos ou recargas não reiniciam o período.
+
+`GET /api/account` permanece acessível durante o bloqueio para informar o estado
+do plano. As APIs de pacientes, agenda, prontuário e sessões retornam `402`
+quando o trial termina e não existe assinatura ativa.
+
+O botão de checkout em `/assinatura` ainda precisa ser conectado ao provedor de
+pagamento escolhido. O webhook desse provedor deverá atualizar
+`subscriptionStatus` e `subscriptionEndsAt` no modelo `Account`.
+
+Não utilize credenciais secretas do Clerk ou a connection string do MongoDB no frontend. O backend deve validar a sessão do Clerk e filtrar todos os dados pelo usuário autenticado.
+
+## Recursos da API
+
+Os endpoints abaixo exigem o token da sessão do Clerk no cabeçalho
+`Authorization: Bearer <token>`:
+
+- `GET /api/patients/:patientId/medical-record`
+- `PUT /api/patients/:patientId/medical-record`
+- `GET /api/patients/:patientId/sessions`
+- `POST /api/patients/:patientId/sessions`
+- `PATCH /api/patients/:patientId/sessions/:sessionId`
+- `GET /api/appointments?from=YYYY-MM-DD&to=YYYY-MM-DD`
+- `POST /api/appointments`
+- `DELETE /api/appointments/:appointmentId`
+- `PATCH /api/appointments/:appointmentId/status` com `Agendado`, `Realizado`, `Falta` ou `Cancelado`
+- `PATCH /api/patients/:patientId` para editar dados cadastrais e status
+
+Prontuários e sessões ficam vinculados ao profissional e ao paciente. O
+frontend nunca recebe registros pertencentes a outro usuário autenticado.
+
+Ao marcar um agendamento como `Realizado`, o backend cria ou localiza a sessão
+correspondente e retorna seu `sessionId`. A sessão recebe a data, o horário, a
+modalidade e a observação do agendamento. Repetir a operação reabre o mesmo
+registro, sem criar duplicatas.
+
+## Lembretes e confirmações
+
+Os lembretes são opcionais por paciente e agendamento e usam envio assistido
+pelo WhatsApp. O servidor procura agendamentos a 24 horas e 2 horas do horário
+marcado, prepara a mensagem e registra um alerta quando uma consulta ainda não
+foi confirmada 12 horas antes.
+
+O profissional clica em **Abrir WhatsApp**, revisa a mensagem preenchida e
+confirma o envio no próprio aplicativo. O sistema não afirma que a mensagem foi
+entregue ou lida. Esse fluxo não exige API da Meta, número conectado, template
+aprovado, webhook ou token externo.
+
+A confirmação e a solicitação de reagendamento usam um token público
+exclusivo por agendamento. Ele não exige login do paciente e não concede acesso
+a prontuários.
+
+## WhatsApp assistido
+
+O link usa `wa.me` para abrir o aplicativo/web do WhatsApp do profissional com
+o telefone do paciente ou responsável e a mensagem já codificada. O profissional
+permanece responsável por revisar e enviar. A funcionalidade registra os estados
+`prepared` e `opened`; não registra entrega automática.
+
+## Deploy do backend no Render
+
+O repositório inclui [render.yaml](./render.yaml) para criar o serviço web.
+
+1. Envie o repositório para um provedor Git aceito pelo Render.
+2. No Render, selecione **New > Blueprint** e conecte o repositório.
+3. Revise o serviço `psych-api`.
+4. Configure as variáveis solicitadas:
+   - `FRONTEND_URL=https://seu-app.vercel.app`
+   - `CORS_ALLOWED_ORIGINS=https://seu-app.vercel.app,https://seu-dominio.com`
+   - `MONGODB_URI=...`
+   - `CLERK_PUBLISHABLE_KEY=pk_...`
+   - `CLERK_SECRET_KEY=sk_...`
+5. Aguarde o health check em `/api/health`.
+
+O `PORT` é fornecido pelo Render e não deve ser fixado no painel. O frontend
+deve usar a URL pública da API, por exemplo
+`VITE_API_URL=https://psych-api.onrender.com`.
+
+No MongoDB Atlas, libere a origem de rede usada pelo Render em **Network
+Access**. O serviço gratuito do Render usa infraestrutura com endereços de saída
+que podem variar; nesse caso, não existe garantia de um IP individual
+permanente. Prefira credenciais dedicadas, uma senha forte, privilégios mínimos
+e rotação de segredo. Se não houver IP de saída estático disponível, avalie
+usar `0.0.0.0/0` somente como configuração temporária no Atlas, consciente do
+risco, ou um serviço de saída/provedor com IP estático.
+
+O serviço gratuito pode entrar em suspensão após inatividade. Enquanto a API
+estiver suspensa, os lembretes assistidos não são preparados em segundo plano;
+ao retornar, o processador volta a conferir os horários pendentes.

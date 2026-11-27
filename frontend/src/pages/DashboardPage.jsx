@@ -1,0 +1,439 @@
+import { useUser } from "@clerk/react";
+import { useNavigate } from "react-router-dom";
+import { usePatients } from "../hooks/usePatients";
+import { useAppointments } from "../hooks/useAppointments";
+import {
+  FaArrowRight, FaArrowTrendUp, FaBell, FaCalendarCheck, FaCalendarDays,
+  FaCaretDown, FaCircleCheck, FaClock, FaEllipsis, FaMagnifyingGlass,
+  FaPlus, FaUserGroup,
+} from "react-icons/fa6";
+
+function StatCard({ icon: Icon, label, value, note, accent }) {
+  return (
+    <article className="rounded-2xl border border-[#f0eaf1] bg-white p-5 shadow-[0_3px_14px_rgba(74,40,64,0.03)] sm:p-6">
+      <div className="flex items-start justify-between gap-3">
+        <span
+          className={`flex size-11 items-center justify-center rounded-xl ${accent}`}
+        >
+          <Icon aria-hidden="true" className="text-[17px]" />
+        </span>
+        <button
+          type="button"
+          aria-label={`Mais opções: ${label}`}
+          className="rounded-lg p-2 text-[#a99aaa] transition hover:bg-[#faf7fb] hover:text-[#604963]"
+        >
+          <FaEllipsis aria-hidden="true" />
+        </button>
+      </div>
+      <p className="mt-5 text-sm font-medium text-[#877b89]">{label}</p>
+      <div className="mt-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+        <p className="text-3xl font-semibold tracking-tight text-[#3e3141]">
+          {value}
+        </p>
+        <p className="mb-1 flex items-center gap-1 text-xs font-medium text-[#61836c]">
+          <FaArrowTrendUp aria-hidden="true" />
+          {note}
+        </p>
+      </div>
+    </article>
+  );
+}
+
+function Dashboard() {
+  const navigate = useNavigate();
+  const { user } = useUser();
+  const { patients, error: patientsError } = usePatients();
+  const { appointments, error: appointmentsError } = useAppointments();
+  const now = new Date();
+  const activePatients = patients.filter(
+    (patient) => patient.status === "Ativo",
+  ).length;
+  const todayKey = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+  const todayAppointments = appointments.filter(
+    (appointment) =>
+      appointment.date === todayKey &&
+      appointment.status === "Agendado",
+  );
+  const nextAppointment = [...appointments]
+    .sort(
+      (first, second) =>
+        first.date.localeCompare(second.date) ||
+        first.time.localeCompare(second.time),
+    )
+    .find(
+      (appointment) =>
+        appointment.status === "Agendado" &&
+        new Date(`${appointment.date}T${appointment.time}:00`) >= now,
+    );
+  const nextAppointmentLabel = nextAppointment
+    ? nextAppointment.date === todayKey
+      ? "hoje"
+      : new Date(
+          `${nextAppointment.date}T12:00:00`,
+        ).toLocaleDateString("pt-BR", {
+          day: "2-digit",
+          month: "short",
+        })
+    : "não agendado";
+  const dashboardAppointments = todayAppointments.map((appointment) => {
+    const patient = patients.find((item) => item.id === appointment.patientId);
+
+    return {
+      ...appointment,
+      name: patient?.name || "Paciente",
+      initials: patient?.initials || "PC",
+      detail: appointment.notes,
+      mode: appointment.modality,
+      color: "bg-[#f3e5f0] text-[#895f80]",
+    };
+  });
+  const weekStart = new Date(now);
+  const weekdayOffset = (weekStart.getDay() + 6) % 7;
+  weekStart.setDate(weekStart.getDate() - weekdayOffset);
+  weekStart.setHours(0, 0, 0, 0);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  weekEnd.setHours(23, 59, 59, 999);
+  const completedThisWeek = appointments.filter((appointment) => {
+    const appointmentDate = new Date(`${appointment.date}T12:00:00`);
+    return (
+      appointment.status === "Realizado" &&
+      appointmentDate >= weekStart &&
+      appointmentDate <= weekEnd
+    );
+  });
+  const previousWeekStart = new Date(weekStart);
+  previousWeekStart.setDate(previousWeekStart.getDate() - 7);
+  const previousWeekEnd = new Date(weekStart);
+  previousWeekEnd.setMilliseconds(-1);
+  const previousWeekTotal = appointments.filter((appointment) => {
+    const appointmentDate = new Date(`${appointment.date}T12:00:00`);
+    return (
+      appointment.status === "Realizado" &&
+      appointmentDate >= previousWeekStart &&
+      appointmentDate <= previousWeekEnd
+    );
+  }).length;
+  const maxDailyCount = Math.max(
+    1,
+    ...["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(
+      (_, dayIndex) =>
+        completedThisWeek.filter((appointment) => {
+          const date = new Date(`${appointment.date}T12:00:00`);
+          return (date.getDay() + 6) % 7 === dayIndex;
+        }).length,
+    ),
+  );
+  const week = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map(
+    (day, dayIndex) => {
+      const count = completedThisWeek.filter((appointment) => {
+        const date = new Date(`${appointment.date}T12:00:00`);
+        return (date.getDay() + 6) % 7 === dayIndex;
+      }).length;
+
+      return {
+        day,
+        count,
+        height: `${(count / maxDailyCount) * 100}%`,
+        active: dayIndex === (now.getDay() + 6) % 7,
+      };
+    },
+  );
+  const attendanceChange =
+    previousWeekTotal > 0
+      ? Math.round(
+          ((completedThisWeek.length - previousWeekTotal) /
+            previousWeekTotal) *
+            100,
+        )
+      : completedThisWeek.length > 0
+        ? 100
+        : 0;
+  const attendedAppointments = appointments.filter(
+    (appointment) => appointment.status === "Realizado",
+  ).length;
+  const missedAppointments = appointments.filter(
+    (appointment) => appointment.status === "Falta",
+  ).length;
+  const attendanceRate =
+    attendedAppointments + missedAppointments > 0
+      ? Math.round(
+          (attendedAppointments /
+            (attendedAppointments + missedAppointments)) *
+            100,
+        )
+      : null;
+  const displayName =
+    user?.firstName || user?.fullName?.split(" ")[0] || "profissional";
+  const today = new Date().toLocaleDateString("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+
+  return (
+    <main className="h-screen min-w-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full max-w-[1440px] px-5 py-7 sm:px-8 sm:py-9 lg:px-11">
+        <header className="mb-8 flex flex-wrap items-center justify-between gap-5">
+          <div>
+            <p className="text-sm font-medium text-[#938596]">{today}</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#3e3141] sm:text-[30px]">
+              Olá, {displayName} <span aria-hidden="true">🌿</span>
+            </h1>
+            <p className="mt-1 text-sm text-[#877b89]">
+              Aqui está um resumo do seu consultório.
+            </p>
+          </div>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <label className="relative hidden sm:block">
+              <span className="sr-only">Buscar</span>
+              <FaMagnifyingGlass
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[#a99aaa]"
+              />
+              <input
+                type="search"
+                placeholder="Buscar..."
+                className="h-11 w-44 rounded-xl border border-[#eee7ef] bg-white pl-10 pr-3 text-sm text-[#4c3b4e] outline-none transition placeholder:text-[#ad9ead] focus:border-[#c5a6c8] focus:ring-4 focus:ring-[#f4eaf5] lg:w-56"
+              />
+            </label>
+            <button
+              type="button"
+              aria-label="Notificações"
+              className="relative flex size-11 items-center justify-center rounded-xl border border-[#eee7ef] bg-white text-[#766579] transition hover:bg-[#faf7fb]"
+            >
+              <FaBell aria-hidden="true" />
+              <span className="absolute right-2.5 top-2 size-2 rounded-full border-2 border-white bg-[#b86b88]" />
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/pacientes/novo")}
+              className="flex h-11 items-center gap-2 rounded-xl bg-[#684d6c] px-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#583e5c] sm:px-4"
+            >
+              <FaPlus aria-hidden="true" className="text-xs" />
+              <span className="hidden sm:inline">Novo paciente</span>
+              <span className="sm:hidden">Novo</span>
+            </button>
+          </div>
+        </header>
+
+        {patientsError && (
+          <div className="mb-6 rounded-xl border border-[#f0d8d3] bg-[#fff3f0] px-4 py-3.5 text-sm text-[#9a574f]">
+            Não foi possível carregar os dados dos pacientes.
+          </div>
+        )}
+        {appointmentsError && (
+          <div className="mb-6 rounded-xl border border-[#f0d8d3] bg-[#fff3f0] px-4 py-3.5 text-sm text-[#9a574f]">
+            Não foi possível carregar os agendamentos.
+          </div>
+        )}
+
+        <section
+          aria-label="Indicadores"
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <StatCard
+            icon={FaUserGroup}
+            label="Pacientes ativos"
+            value={activePatients}
+            note="dados atualizados"
+            accent="bg-[#f4eaf5] text-[#86598a]"
+          />
+          <StatCard
+            icon={FaCalendarCheck}
+            label="Atendimentos hoje"
+            value={todayAppointments.length}
+            note={todayAppointments.length ? "agendados" : "sem agenda"}
+            accent="bg-[#eaf1fb] text-[#6480aa]"
+          />
+          <StatCard
+            icon={FaClock}
+            label="Próximo atendimento"
+            value={nextAppointment?.time || "—"}
+            note={nextAppointmentLabel}
+            accent="bg-[#fbf0e4] text-[#ad8050]"
+          />
+          <StatCard
+            icon={FaCircleCheck}
+            label="Taxa de presença"
+            value={attendanceRate === null ? "—" : `${attendanceRate}%`}
+            note={
+              attendanceRate === null
+                ? "sem histórico"
+                : `${attendedAppointments} realizada${
+                    attendedAppointments === 1 ? "" : "s"
+                  }`
+            }
+            accent="bg-[#eaf3ec] text-[#63856c]"
+          />
+        </section>
+
+        <section className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.9fr)]">
+          <article className="rounded-2xl border border-[#f0eaf1] bg-white p-5 shadow-[0_3px_14px_rgba(74,40,64,0.03)] sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#453748]">
+                  Agenda de hoje
+                </h2>
+                <p className="mt-1 text-sm text-[#958896]">
+                  Seus próximos atendimentos
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/calendario")}
+                className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-sm font-medium text-[#765b78] transition hover:bg-[#faf6fb]"
+              >
+                Ver agenda
+                <FaArrowRight aria-hidden="true" className="text-xs" />
+              </button>
+            </div>
+
+            <div className="mt-5 divide-y divide-[#f3eef3]">
+              {dashboardAppointments.length === 0 && (
+                <p className="py-8 text-center text-sm text-[#958896]">
+                  Nenhum atendimento agendado para hoje.
+                </p>
+              )}
+              {dashboardAppointments.map((appointment, index) => (
+                <div
+                  className="flex items-center gap-3 py-4 first:pt-1 last:pb-1 sm:gap-4"
+                  key={appointment.id}
+                >
+                  <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-[#655467]">
+                    {appointment.time}
+                  </span>
+                  <span
+                    className={`flex size-10 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${appointment.color}`}
+                  >
+                    {appointment.initials}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[#4a3c4c]">
+                      {appointment.name}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-[#958896]">
+                      {appointment.detail}
+                    </p>
+                  </div>
+                  <span
+                    className={`hidden rounded-full px-2.5 py-1 text-[11px] font-medium sm:inline-flex ${
+                      appointment.mode === "Online"
+                        ? "bg-[#edf2fa] text-[#6b7f9f]"
+                        : "bg-[#f5eff5] text-[#806d83]"
+                    }`}
+                  >
+                    {appointment.mode}
+                  </span>
+                  {index === 0 && (
+                    <span className="hidden rounded-full bg-[#edf5ef] px-2.5 py-1 text-[11px] font-medium text-[#63816a] md:inline-flex">
+                      Próximo
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5 flex items-center justify-between rounded-xl bg-[#faf7fb] px-4 py-3.5">
+              <div className="flex items-center gap-3">
+                <span className="flex size-9 items-center justify-center rounded-lg bg-white text-[#927394] shadow-sm">
+                  <FaCalendarDays aria-hidden="true" className="text-sm" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-[#59475c]">
+                    {todayAppointments.length > 0
+                      ? `${todayAppointments.length} atendimento${
+                          todayAppointments.length === 1 ? "" : "s"
+                        } hoje`
+                      : "Nenhum atendimento agendado"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#968698]">
+                    {todayAppointments.length > 0
+                      ? `Último horário: ${
+                          todayAppointments.at(-1)?.time
+                        }`
+                      : "Sua agenda está livre."}
+                  </p>
+                </div>
+              </div>
+              <FaCaretDown
+                aria-hidden="true"
+                className="text-sm text-[#98849a]"
+              />
+            </div>
+          </article>
+
+          <article className="rounded-2xl border border-[#f0eaf1] bg-white p-5 shadow-[0_3px_14px_rgba(74,40,64,0.03)] sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-[#453748]">
+                  Atendimentos realizados
+                </h2>
+                <p className="mt-1 text-sm text-[#958896]">Volume semanal</p>
+              </div>
+              <button
+                type="button"
+                className="rounded-lg border border-[#f0eaf1] px-2.5 py-2 text-xs font-medium text-[#796d7b]"
+              >
+                Esta semana
+              </button>
+            </div>
+
+            <div className="mt-6 flex items-end justify-between gap-2">
+              {week.map(({ day, count, height, active }) => (
+                <div
+                  className="flex flex-1 flex-col items-center gap-2.5"
+                  key={day}
+                >
+                  <div className="flex h-36 w-full items-end justify-center rounded-t-lg bg-[#fbf9fb]">
+                    <div
+                      className={`w-5/12 max-w-8 rounded-t-md transition-colors ${
+                        active ? "bg-[#9e78a2]" : "bg-[#e6d9e8]"
+                      }`}
+                      style={{ height }}
+                      title={`${day}: ${count} atendimento${count === 1 ? "" : "s"}`}
+                    />
+                  </div>
+                  <span
+                    className={`text-[11px] ${
+                      active ? "font-semibold text-[#745679]" : "text-[#a092a2]"
+                    }`}
+                  >
+                    {day}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="mt-5 flex items-center justify-between border-t border-[#f3eef3] pt-4">
+              <div>
+                <p className="text-xs text-[#958896]">Total nesta semana</p>
+                <p className="mt-1 text-xl font-semibold text-[#453748]">
+                  {completedThisWeek.length}{" "}
+                  <span className="text-xs font-medium text-[#958896]">
+                    sessões
+                  </span>
+                </p>
+              </div>
+              <span className="flex items-center gap-1 rounded-full bg-[#edf5ef] px-2.5 py-1 text-xs font-semibold text-[#63816a]">
+                <FaArrowTrendUp aria-hidden="true" />
+                {attendanceChange > 0 ? "+" : ""}
+                {attendanceChange}%
+              </span>
+            </div>
+          </article>
+        </section>
+
+        <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-[#eee7ef] py-5 text-xs text-[#a092a2]">
+          <p>Psych · Gestão com cuidado</p>
+          <p>Dados do consultório</p>
+        </footer>
+      </div>
+    </main>
+  );
+}
+
+export default Dashboard;
