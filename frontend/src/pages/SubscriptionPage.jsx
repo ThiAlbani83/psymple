@@ -17,6 +17,33 @@ const features = [
   "Dados protegidos por profissional",
 ];
 
+const plans = [
+  {
+    name: "Mensal",
+    description: "Mais flexibilidade para começar",
+    price: "R$ 69,90",
+    period: "por mês",
+    billing: "Cobrança mensal",
+  },
+  {
+    name: "Trimestral",
+    description: "Organize seu consultório por mais tempo",
+    price: "R$ 189,00",
+    period: "a cada 3 meses",
+    billing: "Equivale a R$ 63,00 por mês",
+    discount: "Economize 10%",
+  },
+  {
+    name: "Semestral",
+    description: "O melhor custo-benefício para sua rotina",
+    price: "R$ 348,00",
+    period: "a cada 6 meses",
+    billing: "Equivale a R$ 58,00 por mês",
+    discount: "Economize 17%",
+    featured: true,
+  },
+];
+
 export default function SubscriptionPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const { signOut } = useClerk();
@@ -100,59 +127,90 @@ export default function SubscriptionPage() {
           </p>
         )}
 
-        <section className="mx-auto mt-10 grid max-w-4xl gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <article className="rounded-3xl border-2 border-[#8c628f] bg-white p-7 shadow-[0_15px_45px_rgba(74,40,64,0.08)] sm:p-9">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#8c628f]">
-                  Plano profissional
-                </p>
-                <h2 className="mt-2 text-2xl font-semibold text-[#3e3141]">
-                  Psych Mensal
-                </h2>
-              </div>
-              <span className="rounded-full bg-[#edf5ef] px-3 py-1 text-xs font-semibold text-[#63816a]">
-                Tudo incluído
-              </span>
-            </div>
-
-            <div className="mt-7 flex items-end gap-2">
-              <span className="text-4xl font-semibold tracking-tight text-[#3e3141]">
-                R$ —
-              </span>
-              <span className="pb-1 text-sm text-[#958896]">/ mês</span>
-            </div>
-            <p className="mt-2 text-xs text-[#99899a]">
-              Preço será exibido após a configuração do checkout.
-            </p>
-
-            <ul className="mt-7 space-y-3">
-              {features.map((feature) => (
-                <li
-                  key={feature}
-                  className="flex items-center gap-3 text-sm text-[#665866]"
-                >
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#edf5ef] text-[#63816a]">
-                    <FaCircleCheck aria-hidden="true" className="text-xs" />
+        <section className="mx-auto mt-10 max-w-6xl">
+          <div className="grid items-stretch gap-5 lg:grid-cols-3">
+            {plans.map((plan) => (
+              <article
+                key={plan.name}
+                className={`relative flex flex-col rounded-3xl bg-white p-7 shadow-[0_15px_45px_rgba(74,40,64,0.08)] sm:p-8 ${
+                  plan.featured
+                    ? "border-2 border-[#8c628f] lg:-translate-y-2"
+                    : "border border-[#e8dfea]"
+                }`}
+              >
+                {plan.featured && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#765b78] px-4 py-1 text-xs font-semibold text-white">
+                    Melhor custo-benefício
                   </span>
-                  {feature}
-                </li>
-              ))}
-            </ul>
+                )}
 
-            <button
-              type="button"
-              disabled
-              className="mt-8 h-12 w-full rounded-xl bg-[#684d6c] text-sm font-semibold text-white opacity-60"
-            >
-              Assinar plano profissional
-            </button>
-            <p className="mt-3 text-center text-xs leading-5 text-[#99899a]">
-              Pagamento seguro. O checkout estará disponível em breve.
-            </p>
-          </article>
+                <div className="flex min-h-20 items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#8c628f]">
+                      Plano profissional
+                    </p>
+                    <h2 className="mt-2 text-2xl font-semibold text-[#3e3141]">
+                      {plan.name}
+                    </h2>
+                    <p className="mt-1 text-sm leading-5 text-[#958896]">
+                      {plan.description}
+                    </p>
+                  </div>
+                  {plan.discount && (
+                    <span className="whitespace-nowrap rounded-full bg-[#edf5ef] px-3 py-1 text-xs font-semibold text-[#63816a]">
+                      {plan.discount}
+                    </span>
+                  )}
+                </div>
 
-          <aside className="space-y-5">
+                <div className="mt-7">
+                  <p className="text-4xl font-semibold tracking-tight text-[#3e3141]">
+                    {plan.price}
+                  </p>
+                  <p className="mt-1 text-sm text-[#958896]">{plan.period}</p>
+                  <p className="mt-2 text-xs font-medium text-[#765b78]">
+                    {plan.billing}
+                  </p>
+                </div>
+
+                <div className="my-6 h-px bg-[#eee7ef]" />
+
+                <ul className="space-y-3">
+                  {features.map((feature) => (
+                    <li
+                      key={feature}
+                      className="flex items-start gap-3 text-sm leading-5 text-[#665866]"
+                    >
+                      <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-[#edf5ef] text-[#63816a]">
+                        <FaCircleCheck
+                          aria-hidden="true"
+                          className="text-[10px]"
+                        />
+                      </span>
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-auto pt-8">
+                  <button
+                    type="button"
+                    disabled
+                    className={`h-12 w-full rounded-xl text-sm font-semibold text-white opacity-60 ${
+                      plan.featured ? "bg-[#684d6c]" : "bg-[#806783]"
+                    }`}
+                  >
+                    Assinar {plan.name}
+                  </button>
+                  <p className="mt-3 text-center text-xs leading-5 text-[#99899a]">
+                    Checkout disponível em breve.
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <aside className="mx-auto mt-7 grid max-w-3xl gap-5 md:grid-cols-2">
             <section className="rounded-2xl border border-[#f0eaf1] bg-white p-5">
               <p className="text-xs font-semibold uppercase tracking-wider text-[#99899a]">
                 Sua conta
