@@ -94,6 +94,7 @@ export default function FinancePage() {
         }),
       });
       setPix(saved);
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
       setPixSaved(true);
       window.setTimeout(() => setPixSaved(false), 2500);
     } catch (requestError) {
@@ -115,6 +116,7 @@ export default function FinancePage() {
         method: "DELETE",
       });
       await load();
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -139,6 +141,7 @@ export default function FinancePage() {
       setEditingPackageId("");
       setPackageDraft((current) => ({ ...current, totalAmount: "" }));
       await load();
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -176,6 +179,7 @@ export default function FinancePage() {
         method: "DELETE",
       });
       await load();
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -206,6 +210,7 @@ export default function FinancePage() {
         ),
       }));
       await load();
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     } catch (requestError) {
       setError(requestError.message);
     } finally {

@@ -141,6 +141,7 @@ export default function ScheduleTools({
         `${result.appointments.length} sessões recorrentes criadas sem conflitos.`,
       );
       await Promise.all([loadManagement(), onChanged()]);
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     });
 
   const createBlock = () =>
@@ -156,6 +157,7 @@ export default function ScheduleTools({
       });
       setMessage("Horário bloqueado com sucesso.");
       await onChanged();
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     });
 
   const toggleSeries = (item) =>
@@ -184,6 +186,7 @@ export default function ScheduleTools({
           : "Série reativada.",
       );
       await onChanged();
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     });
 
   const addToWaitlist = () =>
@@ -200,6 +203,7 @@ export default function ScheduleTools({
       });
       setWaitlist((current) => [...current, entry]);
       setMessage("Paciente adicionado à lista de espera.");
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     });
 
   const loadSuggestions = (entryId) =>
@@ -219,6 +223,7 @@ export default function ScheduleTools({
       });
       setMessage("Vaga preenchida pela lista de espera.");
       await Promise.all([loadManagement(), onChanged()]);
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     });
 
   const removeWaitlistEntry = (entryId) =>
@@ -227,6 +232,7 @@ export default function ScheduleTools({
         method: "DELETE",
       });
       setWaitlist((current) => current.filter((entry) => entry.id !== entryId));
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     });
 
   const patientName = (id) =>

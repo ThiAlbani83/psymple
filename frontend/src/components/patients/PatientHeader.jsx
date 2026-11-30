@@ -28,6 +28,7 @@ export default function PatientHeader({ patient, onStatusChange }) {
         body: JSON.stringify({ archived: !shouldReactivate }),
       });
       onStatusChange(updated);
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     } catch (requestError) {
       setError(requestError.message);
     } finally {

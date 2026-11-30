@@ -1,5 +1,5 @@
 import { useAuth } from "@clerk/react";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../lib/api";
 
@@ -16,28 +16,39 @@ export default function AlertCenter({ isOpen, onClose }) {
     }
   });
 
+  const loadAlerts = useCallback(async () => {
+    try {
+      const data = await apiRequest("/dashboard/alerts", getToken);
+      setAlerts(data);
+      window.dispatchEvent(
+        new CustomEvent("psych-alerts-count", {
+          detail: data.filter((alert) => !seenAlerts.includes(alert.id)).length,
+        }),
+      );
+      setError("");
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }, [getToken, seenAlerts]);
+
   useEffect(() => {
     let isActive = true;
-    apiRequest("/dashboard/alerts", getToken)
-      .then((data) => {
-        if (isActive) {
-          setAlerts(data);
-          window.dispatchEvent(
-            new CustomEvent("psych-alerts-count", {
-              detail: data.filter((alert) => !seenAlerts.includes(alert.id))
-                .length,
-            }),
-          );
-          setError("");
-        }
-      })
-      .catch((requestError) => {
-        if (isActive) setError(requestError.message);
-      });
+    const refresh = () => {
+      if (isActive) loadAlerts();
+    };
+    refresh();
+    const interval = window.setInterval(refresh, 45_000);
+    window.addEventListener("focus", refresh);
+    window.addEventListener("psych-alerts-refresh", refresh);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       isActive = false;
+      window.clearInterval(interval);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("psych-alerts-refresh", refresh);
+      document.removeEventListener("visibilitychange", refresh);
     };
-  }, [getToken, seenAlerts]);
+  }, [loadAlerts]);
 
   const markSeen = (id) => {
     const next = id
@@ -45,6 +56,11 @@ export default function AlertCenter({ isOpen, onClose }) {
       : alerts.map((alert) => alert.id);
     setSeenAlerts(next);
     localStorage.setItem("psych.seenAlerts", JSON.stringify(next));
+    window.dispatchEvent(
+      new CustomEvent("psych-alerts-count", {
+        detail: alerts.filter((alert) => !next.includes(alert.id)).length,
+      }),
+    );
   };
 
   if (!isOpen) return null;

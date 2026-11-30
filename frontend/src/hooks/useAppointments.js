@@ -63,6 +63,7 @@ export function useAppointments({ from, to } = {}) {
             first.time.localeCompare(second.time),
         ),
       );
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
       return created;
     } catch (requestError) {
       setError(requestError.message);
@@ -83,6 +84,7 @@ export function useAppointments({ from, to } = {}) {
       setAppointments((current) =>
         current.filter((appointment) => appointment.id !== appointmentId),
       );
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -108,6 +110,7 @@ export function useAppointments({ from, to } = {}) {
           appointment.id === appointmentId ? completed : appointment,
         ),
       );
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
       return completed;
     } catch (requestError) {
       setError(requestError.message);
@@ -135,6 +138,7 @@ export function useAppointments({ from, to } = {}) {
           appointment.id === appointmentId ? updated : appointment,
         ),
       );
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
       return updated;
     } catch (requestError) {
       setError(requestError.message);

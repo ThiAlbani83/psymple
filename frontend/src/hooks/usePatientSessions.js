@@ -83,6 +83,7 @@ export function usePatientSessions(patient, patientId, requestedSessionId = "") 
         ),
       );
       cancelSessionEdit();
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     } catch (requestError) {
       setError(requestError.message);
     } finally {
@@ -132,6 +133,7 @@ export function usePatientSessions(patient, patientId, requestedSessionId = "") 
       });
       setSessions((currentSessions) => [saved, ...currentSessions]);
       cancelNewSession();
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
     } catch (requestError) {
       setError(requestError.message);
     } finally {

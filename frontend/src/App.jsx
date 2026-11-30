@@ -20,10 +20,14 @@ import ReportsPage from "./pages/ReportsPage";
 function AppLayout() {
   const { account } = useOutletContext();
   const [alertsOpen, setAlertsOpen] = useState(false);
+  const openAlerts = () => {
+    window.dispatchEvent(new Event("psych-alerts-refresh"));
+    setAlertsOpen(true);
+  };
 
   return (
     <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[#faf8fb]">
-      <Navbar account={account} onOpenAlerts={() => setAlertsOpen(true)} />
+      <Navbar account={account} onOpenAlerts={openAlerts} />
       <div className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden pl-20 md:pl-0">
         <Outlet />
       </div>
