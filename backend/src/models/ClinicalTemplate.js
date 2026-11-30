@@ -1,5 +1,15 @@
 import mongoose from "mongoose";
 
+const templateFieldSchema = new mongoose.Schema(
+  {
+    key: { type: String, required: true, trim: true },
+    label: { type: String, required: true, trim: true },
+    content: { type: String, trim: true, default: "" },
+    order: { type: Number, default: 0 },
+  },
+  { _id: false },
+);
+
 const clinicalTemplateSchema = new mongoose.Schema(
   {
     ownerId: { type: String, required: true, index: true },
@@ -21,6 +31,7 @@ const clinicalTemplateSchema = new mongoose.Schema(
     interventions: { type: String, trim: true, default: "" },
     observations: { type: String, trim: true, default: "" },
     plan: { type: String, trim: true, default: "" },
+    fields: { type: [templateFieldSchema], default: [] },
     isPreset: { type: Boolean, default: false },
   },
   { timestamps: true },

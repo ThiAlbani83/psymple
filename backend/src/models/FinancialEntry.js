@@ -41,7 +41,21 @@ const entrySchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-entrySchema.index({ ownerId: 1, appointmentId: 1, kind: 1 }, { unique: true, sparse: true });
+entrySchema.index(
+  { ownerId: 1, appointmentId: 1, kind: 1 },
+  {
+    unique: true,
+    name: "appointment_financial_entry",
+    partialFilterExpression: {
+      appointmentId: { $type: "objectId" },
+    },
+  },
+);
+
+entrySchema.index(
+  { ownerId: 1, packageId: 1, status: 1 },
+  { name: "package_financial_status" },
+);
 
 entrySchema.set("toJSON", {
   transform(_document, entry) {

@@ -13,16 +13,21 @@ import AppointmentResponsePage from "./pages/AppointmentResponsePage";
 import ClinicalTemplatesPage from "./pages/ClinicalTemplatesPage";
 import AnamnesisTemplatesPage from "./pages/AnamnesisTemplatesPage";
 import FinancePage from "./pages/FinancePage";
+import { useState } from "react";
+import AlertCenter from "./components/AlertCenter";
+import ReportsPage from "./pages/ReportsPage";
 
 function AppLayout() {
   const { account } = useOutletContext();
+  const [alertsOpen, setAlertsOpen] = useState(false);
 
   return (
     <div className="flex h-dvh min-h-0 w-full overflow-hidden bg-[#faf8fb]">
-      <Navbar account={account} />
+      <Navbar account={account} onOpenAlerts={() => setAlertsOpen(true)} />
       <div className="flex h-full min-h-0 min-w-0 flex-1 overflow-hidden pl-20 md:pl-0">
         <Outlet />
       </div>
+      <AlertCenter isOpen={alertsOpen} onClose={() => setAlertsOpen(false)} />
     </div>
   );
 }
@@ -50,6 +55,7 @@ function App() {
             element={<AnamnesisTemplatesPage />}
           />
           <Route path="/financeiro" element={<FinancePage />} />
+          <Route path="/relatorios" element={<ReportsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

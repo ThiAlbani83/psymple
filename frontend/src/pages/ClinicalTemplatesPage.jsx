@@ -3,6 +3,13 @@ import { useCallback, useEffect, useState } from "react";
 import { FaCopy, FaPen, FaPlus, FaTrash } from "react-icons/fa6";
 import { apiRequest } from "../lib/api";
 
+const defaultFields = [
+  { key: "summary", label: "Resumo da sessão", content: "" },
+  { key: "interventions", label: "Intervenções realizadas", content: "" },
+  { key: "observations", label: "Observações clínicas", content: "" },
+  { key: "plan", label: "Próximos passos", content: "" },
+];
+
 const emptyTemplate = {
   name: "",
   approach: "Personalizado",
@@ -10,14 +17,21 @@ const emptyTemplate = {
   interventions: "",
   observations: "",
   plan: "",
+  fields: defaultFields,
 };
 
-const fields = [
-  ["summary", "Resumo da sessão"],
-  ["interventions", "Intervenções realizadas"],
-  ["observations", "Observações clínicas"],
-  ["plan", "Próximos passos"],
-];
+function editableTemplate(template) {
+  return {
+    ...template,
+    fields:
+      template.fields?.length
+        ? template.fields.map((field) => ({ ...field }))
+        : defaultFields.map((field) => ({
+            ...field,
+            content: template[field.key] || "",
+          })),
+  };
+}
 
 export default function ClinicalTemplatesPage() {
   const { getToken } = useAuth();
@@ -28,6 +42,9 @@ export default function ClinicalTemplatesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
+  const [showPresets, setShowPresets] = useState(
+    () => localStorage.getItem("psych.showClinicalPresets") !== "false",
+  );
 
   const loadTemplates = useCallback(async () => {
     const data = await apiRequest("/clinical-templates", getToken);
@@ -53,21 +70,24 @@ export default function ClinicalTemplatesPage() {
   }, [getToken]);
 
   const openNew = () => {
-    setDraft(emptyTemplate);
+    setDraft({ ...emptyTemplate, fields: defaultFields.map((field) => ({ ...field })) });
     setEditingId("");
     setIsFormOpen(true);
     setError("");
   };
 
   const editTemplate = (template) => {
-    setDraft({ ...template });
+    setDraft(editableTemplate(template));
     setEditingId(template.isPreset ? "" : template.id);
     setIsFormOpen(true);
     setError("");
   };
 
   const duplicateTemplate = (template) => {
-    setDraft({ ...template, name: `${template.name} personalizado` });
+    setDraft({
+      ...editableTemplate(template),
+      name: `${template.name} personalizado`,
+    });
     setEditingId("");
     setIsFormOpen(true);
     setError("");
@@ -80,8 +100,12 @@ export default function ClinicalTemplatesPage() {
   };
 
   const saveTemplate = async () => {
-    if (!draft.name.trim()) {
-      setError("Informe o nome do modelo.");
+    if (
+      !draft.name.trim() ||
+      draft.fields.length === 0 ||
+      draft.fields.some((field) => !field.label.trim())
+    ) {
+      setError("Informe o nome do modelo e o título de todos os campos.");
       return;
     }
     setIsSaving(true);
@@ -129,14 +153,31 @@ export default function ClinicalTemplatesPage() {
               Crie estruturas de registro para cada abordagem e nota rápida.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openNew}
-            className="flex h-11 items-center gap-2 rounded-xl bg-[#684d6c] px-4 text-sm font-semibold text-white"
-          >
-            <FaPlus aria-hidden="true" className="text-xs" />
-            Novo modelo
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex h-11 cursor-pointer items-center gap-3 rounded-xl border border-[#eee7ef] bg-white px-4 text-sm font-medium text-[#665866]">
+              <input
+                type="checkbox"
+                checked={showPresets}
+                onChange={(event) => {
+                  setShowPresets(event.target.checked);
+                  localStorage.setItem(
+                    "psych.showClinicalPresets",
+                    String(event.target.checked),
+                  );
+                }}
+                className="size-4 accent-[#684d6c]"
+              />
+              Mostrar modelos prontos
+            </label>
+            <button
+              type="button"
+              onClick={openNew}
+              className="flex h-11 items-center gap-2 rounded-xl bg-[#684d6c] px-4 text-sm font-semibold text-white"
+            >
+              <FaPlus aria-hidden="true" className="text-xs" />
+              Novo modelo
+            </button>
+          </div>
         </header>
 
         {isFormOpen && (
@@ -180,23 +221,88 @@ export default function ClinicalTemplatesPage() {
                 </select>
               </label>
             </div>
-            <div className="mt-5 grid gap-5 md:grid-cols-2">
-              {fields.map(([field, label]) => (
-                <label key={field} className="text-sm font-medium text-[#665866]">
-                  {label}
-                  <textarea
-                    rows={6}
-                    value={draft[field]}
+            <div className="mt-5 space-y-3">
+              {draft.fields.map((field, index) => (
+                <div
+                  key={`${field.key}-${index}`}
+                  className="grid gap-3 rounded-xl border border-[#eee7ef] bg-[#fcfafc] p-3 md:grid-cols-[220px_minmax(0,1fr)_36px]"
+                >
+                <label className="text-sm font-medium text-[#665866]">
+                  Nome do campo
+                  <input
+                    value={field.label}
                     onChange={(event) =>
                       setDraft((current) => ({
                         ...current,
-                        [field]: event.target.value,
+                        fields: current.fields.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, label: event.target.value }
+                            : item,
+                        ),
+                      }))
+                    }
+                    className="mt-2 h-10 w-full rounded-lg border border-[#eee7ef] bg-white px-3 text-sm outline-none"
+                  />
+                </label>
+                <label className="text-sm font-medium text-[#665866]">
+                  Conteúdo inicial
+                  <textarea
+                    rows={4}
+                    value={field.content}
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        fields: current.fields.map((item, itemIndex) =>
+                          itemIndex === index
+                            ? { ...item, content: event.target.value }
+                            : item,
+                        ),
                       }))
                     }
                     className="mt-2 w-full resize-none rounded-xl border border-[#eee7ef] px-3.5 py-3 text-sm leading-6 outline-none focus:border-[#c5a6c8]"
                   />
                 </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setDraft((current) => ({
+                      ...current,
+                      fields: current.fields.filter(
+                        (_, fieldIndex) => fieldIndex !== index,
+                      ),
+                    }))
+                  }
+                  aria-label={`Excluir campo ${field.label}`}
+                  className="flex size-9 items-center justify-center self-end rounded-lg text-[#a38da5] hover:bg-[#fff3f0] hover:text-[#9a574f]"
+                >
+                  <FaTrash aria-hidden="true" className="text-xs" />
+                </button>
+                </div>
               ))}
+              {draft.fields.length === 0 && (
+                <p className="rounded-xl border border-dashed border-[#e6d9e8] px-4 py-5 text-center text-xs text-[#958896]">
+                  O modelo está sem campos. Adicione ao menos um campo.
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft((current) => ({
+                    ...current,
+                    fields: [
+                      ...current.fields,
+                      {
+                        key: `custom_${Date.now()}`,
+                        label: "Novo campo",
+                        content: "",
+                      },
+                    ],
+                  }))
+                }
+                className="text-xs font-semibold text-[#765b78]"
+              >
+                + Adicionar campo
+              </button>
             </div>
             {error && (
               <p role="alert" className="mt-4 text-sm text-[#9a574f]">
@@ -229,7 +335,9 @@ export default function ClinicalTemplatesPage() {
           </p>
         ) : (
           <section className="mt-7 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {templates.map((template) => (
+            {templates
+              .filter((template) => showPresets || !template.isPreset)
+              .map((template) => (
               <article
                 key={template.id}
                 className="rounded-2xl border border-[#f0eaf1] bg-white p-5 shadow-sm"
@@ -248,7 +356,11 @@ export default function ClinicalTemplatesPage() {
                   </span>
                 </div>
                 <p className="mt-3 line-clamp-3 whitespace-pre-line text-sm leading-6 text-[#877b89]">
-                  {template.summary || "Estrutura de notas personalizável."}
+                  {template.fields?.length
+                    ? `${template.fields.length} campos personalizados: ${template.fields
+                        .map((field) => field.label)
+                        .join(", ")}`
+                    : template.summary || "Estrutura de notas personalizável."}
                 </p>
                 <div className="mt-5 flex gap-2 border-t border-[#f3eef3] pt-4">
                   {template.isPreset ? (
@@ -282,7 +394,7 @@ export default function ClinicalTemplatesPage() {
                   )}
                 </div>
               </article>
-            ))}
+              ))}
           </section>
         )}
       </div>

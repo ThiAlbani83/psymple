@@ -5,15 +5,38 @@ import { usePatients } from "../hooks/usePatients";
 import { useAppointments } from "../hooks/useAppointments";
 import { apiRequest } from "../lib/api";
 import {
-  FaArrowRight, FaArrowTrendUp, FaBell, FaCalendarCheck, FaCalendarDays,
-  FaCaretDown, FaCircleCheck, FaClock, FaEllipsis, FaMagnifyingGlass,
-  FaPlus, FaUserGroup,
+  FaArrowRight,
+  FaArrowTrendUp,
+  FaCalendarCheck,
+  FaCalendarDays,
+  FaCaretDown,
+  FaCircleCheck,
+  FaClock,
+  FaEllipsis,
+  FaPlus,
+  FaUserGroup,
   FaWallet,
 } from "react-icons/fa6";
 
-function StatCard({ icon: Icon, label, value, note, accent }) {
+function StatCard({
+  icon: Icon,
+  label,
+  value,
+  note,
+  accent,
+  onOpen,
+  menu = [],
+}) {
+  const [menuOpen, setMenuOpen] = useState(false);
   return (
-    <article className="rounded-2xl border border-[#f0eaf1] bg-white p-5 shadow-[0_3px_14px_rgba(74,40,64,0.03)] sm:p-6">
+    <article
+      onClick={onOpen}
+      className={`relative rounded-2xl border border-[#f0eaf1] bg-white p-5 shadow-[0_3px_14px_rgba(74,40,64,0.03)] sm:p-6 ${
+        onOpen
+          ? "cursor-pointer transition hover:border-[#dfcfe1] hover:shadow-sm"
+          : ""
+      }`}
+    >
       <div className="flex items-start justify-between gap-3">
         <span
           className={`flex size-11 items-center justify-center rounded-xl ${accent}`}
@@ -22,11 +45,35 @@ function StatCard({ icon: Icon, label, value, note, accent }) {
         </span>
         <button
           type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            setMenuOpen((current) => !current);
+          }}
           aria-label={`Mais opções: ${label}`}
           className="rounded-lg p-2 text-[#a99aaa] transition hover:bg-[#faf7fb] hover:text-[#604963]"
         >
           <FaEllipsis aria-hidden="true" />
         </button>
+        {menuOpen && (
+          <div
+            className="absolute right-4 top-14 z-20 w-56 rounded-xl border border-[#eee7ef] bg-white p-1.5 shadow-[0_12px_32px_rgba(74,40,64,0.14)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            {menu.map((item) => (
+              <button
+                type="button"
+                key={item.label}
+                onClick={() => {
+                  setMenuOpen(false);
+                  item.action();
+                }}
+                className="block w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-[#665866] hover:bg-[#faf7fb]"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <p className="mt-5 text-sm font-medium text-[#877b89]">{label}</p>
       <div className="mt-1 flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
@@ -56,7 +103,10 @@ function Dashboard() {
         if (isActive) setFinance(data);
       })
       .catch((requestError) => {
-        console.error("Não foi possível carregar os indicadores financeiros:", requestError);
+        console.error(
+          "Não foi possível carregar os indicadores financeiros:",
+          requestError,
+        );
       });
     return () => {
       isActive = false;
@@ -78,8 +128,7 @@ function Dashboard() {
   ].join("-");
   const todayAppointments = appointments.filter(
     (appointment) =>
-      appointment.date === todayKey &&
-      appointment.status === "Agendado",
+      appointment.date === todayKey && appointment.status === "Agendado",
   );
   const nextAppointment = [...appointments]
     .sort(
@@ -95,12 +144,13 @@ function Dashboard() {
   const nextAppointmentLabel = nextAppointment
     ? nextAppointment.date === todayKey
       ? "hoje"
-      : new Date(
-          `${nextAppointment.date}T12:00:00`,
-        ).toLocaleDateString("pt-BR", {
-          day: "2-digit",
-          month: "short",
-        })
+      : new Date(`${nextAppointment.date}T12:00:00`).toLocaleDateString(
+          "pt-BR",
+          {
+            day: "2-digit",
+            month: "short",
+          },
+        )
     : "não agendado";
   const dashboardAppointments = todayAppointments.map((appointment) => {
     const patient = patients.find((item) => item.id === appointment.patientId);
@@ -169,8 +219,7 @@ function Dashboard() {
   const attendanceChange =
     previousWeekTotal > 0
       ? Math.round(
-          ((completedThisWeek.length - previousWeekTotal) /
-            previousWeekTotal) *
+          ((completedThisWeek.length - previousWeekTotal) / previousWeekTotal) *
             100,
         )
       : completedThisWeek.length > 0
@@ -185,8 +234,7 @@ function Dashboard() {
   const attendanceRate =
     attendedAppointments + missedAppointments > 0
       ? Math.round(
-          (attendedAppointments /
-            (attendedAppointments + missedAppointments)) *
+          (attendedAppointments / (attendedAppointments + missedAppointments)) *
             100,
         )
       : null;
@@ -212,26 +260,6 @@ function Dashboard() {
             </p>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
-            <label className="relative hidden sm:block">
-              <span className="sr-only">Buscar</span>
-              <FaMagnifyingGlass
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-[#a99aaa]"
-              />
-              <input
-                type="search"
-                placeholder="Buscar..."
-                className="h-11 w-44 rounded-xl border border-[#eee7ef] bg-white pl-10 pr-3 text-sm text-[#4c3b4e] outline-none transition placeholder:text-[#ad9ead] focus:border-[#c5a6c8] focus:ring-4 focus:ring-[#f4eaf5] lg:w-56"
-              />
-            </label>
-            <button
-              type="button"
-              aria-label="Notificações"
-              className="relative flex size-11 items-center justify-center rounded-xl border border-[#eee7ef] bg-white text-[#766579] transition hover:bg-[#faf7fb]"
-            >
-              <FaBell aria-hidden="true" />
-              <span className="absolute right-2.5 top-2 size-2 rounded-full border-2 border-white bg-[#b86b88]" />
-            </button>
             <button
               type="button"
               onClick={() => navigate("/pacientes/novo")}
@@ -243,7 +271,6 @@ function Dashboard() {
             </button>
           </div>
         </header>
-
         {patientsError && (
           <div className="mb-6 rounded-xl border border-[#f0d8d3] bg-[#fff3f0] px-4 py-3.5 text-sm text-[#9a574f]">
             Não foi possível carregar os dados dos pacientes.
@@ -265,6 +292,17 @@ function Dashboard() {
             value={activePatients}
             note="dados atualizados"
             accent="bg-[#f4eaf5] text-[#86598a]"
+            onOpen={() => navigate("/pacientes")}
+            menu={[
+              {
+                label: "Ver pacientes ativos",
+                action: () => navigate("/pacientes"),
+              },
+              {
+                label: "Novo paciente",
+                action: () => navigate("/pacientes/novo"),
+              },
+            ]}
           />
           <StatCard
             icon={FaCalendarCheck}
@@ -272,6 +310,17 @@ function Dashboard() {
             value={todayAppointments.length}
             note={todayAppointments.length ? "agendados" : "sem agenda"}
             accent="bg-[#eaf1fb] text-[#6480aa]"
+            onOpen={() => navigate("/calendario")}
+            menu={[
+              {
+                label: "Abrir agenda de hoje",
+                action: () => navigate("/calendario"),
+              },
+              {
+                label: "Novo agendamento",
+                action: () => navigate("/calendario?novo=1"),
+              },
+            ]}
           />
           <StatCard
             icon={FaClock}
@@ -279,6 +328,25 @@ function Dashboard() {
             value={nextAppointment?.time || "—"}
             note={nextAppointmentLabel}
             accent="bg-[#fbf0e4] text-[#ad8050]"
+            onOpen={() =>
+              navigate(
+                nextAppointment?.patientId
+                  ? `/pacientes/${nextAppointment.patientId}`
+                  : "/calendario",
+              )
+            }
+            menu={[
+              {
+                label: "Abrir paciente",
+                action: () =>
+                  nextAppointment?.patientId &&
+                  navigate(`/pacientes/${nextAppointment.patientId}`),
+              },
+              {
+                label: "Abrir calendário",
+                action: () => navigate("/calendario"),
+              },
+            ]}
           />
           <StatCard
             icon={FaCircleCheck}
@@ -292,6 +360,17 @@ function Dashboard() {
                   }`
             }
             accent="bg-[#eaf3ec] text-[#63856c]"
+            onOpen={() => navigate("/calendario")}
+            menu={[
+              {
+                label: "Ver atendimentos",
+                action: () => navigate("/calendario"),
+              },
+              {
+                label: "Ver agenda semanal",
+                action: () => navigate("/calendario"),
+              },
+            ]}
           />
         </section>
         <section
@@ -304,6 +383,17 @@ function Dashboard() {
             value={finance ? money(finance.received) : "—"}
             note="pagamentos"
             accent="bg-[#edf5ef] text-[#63856c]"
+            onOpen={() => navigate("/financeiro")}
+            menu={[
+              {
+                label: "Abrir financeiro",
+                action: () => navigate("/financeiro"),
+              },
+              {
+                label: "Ver recebimentos",
+                action: () => navigate("/financeiro"),
+              },
+            ]}
           />
           <StatCard
             icon={FaWallet}
@@ -311,6 +401,17 @@ function Dashboard() {
             value={finance ? money(finance.pending) : "—"}
             note="em aberto"
             accent="bg-[#fbf0e4] text-[#ad8050]"
+            onOpen={() => navigate("/financeiro")}
+            menu={[
+              {
+                label: "Ver pagamentos pendentes",
+                action: () => navigate("/financeiro"),
+              },
+              {
+                label: "Abrir financeiro",
+                action: () => navigate("/financeiro"),
+              },
+            ]}
           />
           <StatCard
             icon={FaArrowTrendUp}
@@ -318,6 +419,14 @@ function Dashboard() {
             value={finance ? money(finance.forecast) : "—"}
             note="inclui agenda"
             accent="bg-[#edf2fa] text-[#6480aa]"
+            onOpen={() => navigate("/financeiro")}
+            menu={[
+              {
+                label: "Ver previsão mensal",
+                action: () => navigate("/financeiro"),
+              },
+              { label: "Abrir agenda", action: () => navigate("/calendario") },
+            ]}
           />
         </section>
 
@@ -402,9 +511,7 @@ function Dashboard() {
                   </p>
                   <p className="mt-0.5 text-[11px] text-[#968698]">
                     {todayAppointments.length > 0
-                      ? `Último horário: ${
-                          todayAppointments.at(-1)?.time
-                        }`
+                      ? `Último horário: ${todayAppointments.at(-1)?.time}`
                       : "Sua agenda está livre."}
                   </p>
                 </div>

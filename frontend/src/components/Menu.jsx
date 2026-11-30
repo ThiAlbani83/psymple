@@ -6,33 +6,54 @@ import {
   FaFileLines,
   FaClipboardQuestion,
   FaWallet,
+  FaChartPie,
 } from "react-icons/fa6";
 
-const menuItems = [
-  { label: "Visão Geral", icon: FaHouse, to: "/" },
-  { label: "Pacientes", icon: FaUserGroup, to: "/pacientes" },
-  { label: "Calendário", icon: FaCalendarDays, to: "/calendario" },
-  { label: "Financeiro", icon: FaWallet, to: "/financeiro" },
-  { label: "Modelos clínicos", icon: FaFileLines, to: "/modelos" },
+const menuGroups = [
   {
-    label: "Modelos de anamnese",
-    icon: FaClipboardQuestion,
-    to: "/modelos-anamnese",
+    label: "Consultório",
+    items: [
+      { label: "Visão Geral", icon: FaHouse, to: "/" },
+      { label: "Pacientes", icon: FaUserGroup, to: "/pacientes" },
+      { label: "Calendário", icon: FaCalendarDays, to: "/calendario" },
+    ],
+  },
+  {
+    label: "Clínico",
+    items: [
+      { label: "Modelos clínicos", icon: FaFileLines, to: "/modelos" },
+      {
+        label: "Modelos de anamnese",
+        icon: FaClipboardQuestion,
+        to: "/modelos-anamnese",
+      },
+    ],
+  },
+  {
+    label: "Gestão",
+    items: [
+      { label: "Relatórios", icon: FaChartPie, to: "/relatorios" },
+      { label: "Financeiro", icon: FaWallet, to: "/financeiro" },
+    ],
   },
 ];
 
 const Menu = ({ isCollapsed }) => {
   return (
     <div>
-      {!isCollapsed && (
-        <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#a18da3]">
-          Menu principal
-        </p>
-      )}
-      <ul className="flex flex-col gap-2">
-        {menuItems.map(({ label, icon: Icon, to }) => {
-          return (
-            <li key={label}>
+      {menuGroups.map((group, groupIndex) => (
+        <div
+          key={group.label}
+          className={groupIndex > 0 ? "mt-6 border-t border-[#f3eef3] pt-5" : ""}
+        >
+          {!isCollapsed && (
+            <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#a18da3]">
+              {group.label}
+            </p>
+          )}
+          <ul className="flex flex-col gap-2">
+            {group.items.map(({ label, icon: Icon, to }) => (
+              <li key={label}>
               <NavLink
                 to={to}
                 end={to === "/"}
@@ -64,10 +85,11 @@ const Menu = ({ isCollapsed }) => {
                   </>
                 )}
               </NavLink>
-            </li>
-          );
-        })}
-      </ul>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
     </div>
   );
 };

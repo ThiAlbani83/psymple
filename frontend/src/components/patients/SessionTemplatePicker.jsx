@@ -3,7 +3,25 @@ import { useEffect, useState } from "react";
 import { FaBolt } from "react-icons/fa6";
 import { apiRequest } from "../../lib/api";
 
-const fields = ["summary", "interventions", "observations", "plan"];
+const legacyFields = {
+  summary: { label: "Resumo da sessão", content: "summary" },
+  interventions: {
+    label: "Intervenções realizadas",
+    content: "interventions",
+  },
+  observations: { label: "Observações clínicas", content: "observations" },
+  plan: { label: "Próximos passos", content: "plan" },
+};
+
+function templateFields(template) {
+  return template.fields?.length
+    ? template.fields
+    : Object.entries(legacyFields).map(([key, field]) => ({
+        key,
+        label: field.label,
+        content: template[field.content] || "",
+      }));
+}
 
 export default function SessionTemplatePicker({ draft, onChange }) {
   const { getToken } = useAuth();
@@ -30,7 +48,10 @@ export default function SessionTemplatePicker({ draft, onChange }) {
     const template = templates.find((item) => item.id === selectedId);
     if (!template) return;
 
-    const hasExistingContent = fields.some((field) => draft[field]?.trim());
+    const fields = templateFields(template);
+    const hasExistingContent =
+      Object.keys(legacyFields).some((field) => draft[field]?.trim()) ||
+      draft.customFields?.some((field) => field.value?.trim());
     if (
       hasExistingContent &&
       !window.confirm(
@@ -43,11 +64,31 @@ export default function SessionTemplatePicker({ draft, onChange }) {
     const nextDraft = { ...draft };
     let filled = 0;
     for (const field of fields) {
-      if (!nextDraft[field]?.trim() && template[field]?.trim()) {
-        nextDraft[field] = template[field];
-        filled += 1;
+      if (legacyFields[field.key]) {
+        if (!nextDraft[field.key]?.trim() && field.content?.trim()) {
+          nextDraft[field.key] = field.content;
+          filled += 1;
+        }
+      } else {
+        const existing = nextDraft.customFields || [];
+        const customField = existing.find((item) => item.key === field.key);
+        if (!customField?.value?.trim()) {
+          nextDraft.customFields = [
+            ...existing.filter((item) => item.key !== field.key),
+            {
+              key: field.key,
+              label: field.label,
+              value: field.content || "",
+            },
+          ];
+          filled += 1;
+        }
       }
     }
+    nextDraft.templateFieldKeys = fields.map((field) => field.key);
+    nextDraft.customFields = (nextDraft.customFields || []).filter((field) =>
+      fields.some((item) => item.key === field.key),
+    );
     onChange(nextDraft);
     setNotice(
       filled

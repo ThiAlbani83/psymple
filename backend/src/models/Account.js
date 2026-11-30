@@ -18,6 +18,10 @@ const accountSchema = new mongoose.Schema(
     subscriptionEndsAt: { type: Date, default: null },
     pixKey: { type: String, trim: true, default: "" },
     pixRecipientName: { type: String, trim: true, default: "" },
+    professionalName: { type: String, trim: true, default: "" },
+    professionalRegistration: { type: String, trim: true, default: "" },
+    professionalDocument: { type: String, trim: true, default: "" },
+    professionalAddress: { type: String, trim: true, default: "" },
   },
   { timestamps: true },
 );

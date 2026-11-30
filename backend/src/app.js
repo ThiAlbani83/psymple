@@ -10,6 +10,7 @@ import scheduleManagementRoutes from "./routes/scheduleManagement.js";
 import clinicalTemplateRoutes from "./routes/clinicalTemplates.js";
 import anamnesisTemplateRoutes from "./routes/anamnesisTemplates.js";
 import financeRoutes from "./routes/finance.js";
+import reportRoutes from "./routes/reports.js";
 
 export const app = express();
 
@@ -40,6 +41,7 @@ app.use("/api/schedule", scheduleManagementRoutes);
 app.use("/api/clinical-templates", clinicalTemplateRoutes);
 app.use("/api/anamnesis-templates", anamnesisTemplateRoutes);
 app.use("/api/finance", financeRoutes);
+app.use("/api/reports", reportRoutes);
 
 app.use((error, _request, response, _next) => {
   console.error(error);

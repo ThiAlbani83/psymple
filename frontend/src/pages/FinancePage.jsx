@@ -7,6 +7,7 @@ import {
   FaPrint,
   FaWallet,
   FaTrash,
+  FaPen,
 } from "react-icons/fa6";
 import { apiRequest } from "../lib/api";
 import { usePatients } from "../hooks/usePatients";
@@ -37,6 +38,7 @@ export default function FinancePage() {
   const [data, setData] = useState(null);
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const [showPackageForm, setShowPackageForm] = useState(false);
+  const [editingPackageId, setEditingPackageId] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isSavingPix, setIsSavingPix] = useState(false);
   const [pixSaved, setPixSaved] = useState(false);
@@ -125,12 +127,54 @@ export default function FinancePage() {
     setIsSaving(true);
     setError("");
     try {
-      await apiRequest("/finance/packages", getToken, {
-        method: "POST",
+      await apiRequest(
+        `/finance/packages${editingPackageId ? `/${editingPackageId}` : ""}`,
+        getToken,
+        {
+        method: editingPackageId ? "PATCH" : "POST",
         body: JSON.stringify(packageDraft),
-      });
+        },
+      );
       setShowPackageForm(false);
+      setEditingPackageId("");
       setPackageDraft((current) => ({ ...current, totalAmount: "" }));
+      await load();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const editPackage = (item) => {
+    setPackageDraft({
+      patientId: item.patientId,
+      name: item.name,
+      sessionsTotal: item.sessionsTotal,
+      totalAmount: item.totalAmount,
+      paidAmount: item.paidAmount,
+      purchasedAt: item.purchasedAt,
+      validUntil: item.validUntil || "",
+    });
+    setEditingPackageId(item.id);
+    setShowPackageForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const deletePackage = async (item) => {
+    if (
+      !window.confirm(
+        `Excluir o pacote "${item.name}"?\n\nIsso só é permitido quando não existem agendamentos vinculados.`,
+      )
+    ) {
+      return;
+    }
+    setIsSaving(true);
+    setError("");
+    try {
+      await apiRequest(`/finance/packages/${item.id}`, getToken, {
+        method: "DELETE",
+      });
       await load();
     } catch (requestError) {
       setError(requestError.message);
@@ -397,8 +441,20 @@ export default function FinancePage() {
                 disabled={isSaving}
                 className="h-11 rounded-xl bg-[#684d6c] px-5 text-sm font-semibold text-white disabled:opacity-60"
               >
-                Salvar pacote
+                {editingPackageId ? "Atualizar pacote" : "Salvar pacote"}
               </button>
+              {editingPackageId && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPackageId("");
+                    setShowPackageForm(false);
+                  }}
+                  className="h-11 rounded-xl border border-[#eee7ef] px-4 text-sm font-semibold text-[#765b78]"
+                >
+                  Cancelar
+                </button>
+              )}
             </div>
           </form>
         )}
@@ -495,8 +551,16 @@ export default function FinancePage() {
                     {patientName(item.patientId)}
                   </p>
                 </div>
-                <span className="rounded-full bg-[#edf5ef] px-2.5 py-1 text-[11px] font-semibold text-[#63816a]">
-                  {item.sessionsTotal - item.sessionsUsed} restantes
+                <span
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                    item.status === "completed"
+                      ? "bg-[#f2eff2] text-[#837383]"
+                      : "bg-[#edf5ef] text-[#63816a]"
+                  }`}
+                >
+                  {item.status === "completed"
+                    ? "Concluído"
+                    : `${item.sessionsTotal - item.sessionsUsed} restantes`}
                 </span>
               </div>
               <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#f0eaf1]">
@@ -510,6 +574,25 @@ export default function FinancePage() {
               <div className="mt-3 flex justify-between text-xs text-[#877b89]">
                 <span>{item.sessionsUsed}/{item.sessionsTotal} sessões</span>
                 <span>{currency(item.paidAmount)} / {currency(item.totalAmount)}</span>
+              </div>
+              <div className="mt-4 flex justify-end gap-2 border-t border-[#f3eef3] pt-3">
+                <button
+                  type="button"
+                  onClick={() => editPackage(item)}
+                  className="flex h-9 items-center gap-2 rounded-lg border border-[#eee7ef] px-3 text-xs font-semibold text-[#765b78]"
+                >
+                  <FaPen aria-hidden="true" />
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deletePackage(item)}
+                  disabled={isSaving}
+                  aria-label={`Excluir pacote ${item.name}`}
+                  className="flex size-9 items-center justify-center rounded-lg text-[#a38da5] hover:bg-[#fff3f0] hover:text-[#9a574f]"
+                >
+                  <FaTrash aria-hidden="true" className="text-xs" />
+                </button>
               </div>
             </article>
           ))}

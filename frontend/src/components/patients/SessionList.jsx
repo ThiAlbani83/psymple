@@ -145,6 +145,16 @@ export default function SessionList({
                       <p className="mt-1 text-sm leading-6 text-[#665866]">{value}</p>
                     </div>
                   ))}
+                  {(session.customFields || []).map((field) => (
+                    <div key={field.key}>
+                      <p className="text-xs font-semibold text-[#958896]">
+                        {field.label}
+                      </p>
+                      <p className="mt-1 text-sm leading-6 text-[#665866]">
+                        {field.value}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               )}
             </article>

@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
 import { UserButton } from "@clerk/react";
 import Menu from "./Menu";
-import { FaChevronLeft, FaChevronRight, FaHeart } from "react-icons/fa6";
+import { FaBell, FaChevronLeft, FaChevronRight } from "react-icons/fa6";
 import { Link } from "react-router-dom";
 import logo from "../assets/logo.png";
 
-const Navbar = ({ account }) => {
+const Navbar = ({ account, onOpenAlerts }) => {
   const [isCollapsed, setIsCollapsed] = useState(() =>
     window.matchMedia("(max-width: 767px)").matches,
   );
+  const [unreadAlerts, setUnreadAlerts] = useState(0);
 
   useEffect(() => {
     const mobileQuery = window.matchMedia("(max-width: 767px)");
@@ -20,6 +21,12 @@ const Navbar = ({ account }) => {
     return () => mobileQuery.removeEventListener("change", syncCollapsedState);
   }, []);
 
+  useEffect(() => {
+    const updateCount = (event) => setUnreadAlerts(event.detail || 0);
+    window.addEventListener("psych-alerts-count", updateCount);
+    return () => window.removeEventListener("psych-alerts-count", updateCount);
+  }, []);
+
   return (
     <aside
       aria-label="Menu lateral"
@@ -27,7 +34,11 @@ const Navbar = ({ account }) => {
         isCollapsed ? "w-20" : "w-64"
       }`}
     >
-      <div className="flex h-24 items-center justify-center border-b border-[#f1eaf2] px-4">
+      <div
+        className={`relative flex h-20 items-center border-b border-[#f1eaf2] ${
+          isCollapsed ? "justify-center px-3" : "px-4 pr-12"
+        }`}
+      >
         {isCollapsed ? (
           <div className="size-12 shrink-0 overflow-hidden" aria-hidden="true">
             <img
@@ -43,16 +54,48 @@ const Navbar = ({ account }) => {
             className="h-12 w-52 object-cover"
           />
         )}
+        <button
+          type="button"
+          aria-label={isCollapsed ? "Expandir menu" : "Recolher menu"}
+          aria-expanded={!isCollapsed}
+          title={isCollapsed ? "Expandir menu" : "Recolher menu"}
+          onClick={() => setIsCollapsed((collapsed) => !collapsed)}
+          className={`absolute top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#927b95] transition hover:bg-[#f8f2f9] hover:text-[#604963] ${
+            isCollapsed ? "right-[-9px] shadow-sm" : "right-3"
+          }`}
+        >
+          {isCollapsed ? (
+            <FaChevronRight aria-hidden="true" className="text-xs" />
+          ) : (
+            <FaChevronLeft aria-hidden="true" className="text-xs" />
+          )}
+        </button>
       </div>
 
       <nav
         id="sidebar-menu"
-        className="min-h-0 flex-1 overflow-y-auto px-3 py-8"
+        className="min-h-0 flex-1 px-3 py-5"
       >
         <Menu isCollapsed={isCollapsed} />
       </nav>
 
-      <div className="px-3 pb-5">
+      <div className="border-t border-[#f3eef3] px-3 py-4">
+        <button
+          type="button"
+          onClick={onOpenAlerts}
+          title="Central de alertas"
+          className={`relative mb-3 flex h-11 w-full items-center rounded-xl font-medium text-[#765b78] transition hover:bg-[#faf7fb] ${
+            isCollapsed ? "justify-center" : "gap-3 px-3"
+          }`}
+        >
+          <FaBell aria-hidden="true" />
+          {!isCollapsed && <span className="text-sm">Alertas</span>}
+          {unreadAlerts > 0 && (
+            <span className="ml-auto flex size-5 items-center justify-center rounded-full bg-[#b86b88] text-[10px] font-bold text-white">
+              {Math.min(unreadAlerts, 99)}
+            </span>
+          )}
+        </button>
         {account?.planStatus === "trialing" && (
           <Link
             to="/assinatura"
@@ -114,37 +157,6 @@ const Navbar = ({ account }) => {
             }}
           />
         </div>
-        {!isCollapsed && (
-          <div className="mb-4 flex items-center gap-3 rounded-2xl bg-[#fbf7fc] px-3 py-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#f2e4f4] text-[#754a78]">
-              <FaHeart aria-hidden="true" className="text-sm" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[#4c354e]">
-                Um cuidado de cada vez
-              </p>
-              <p className="mt-0.5 text-[11px] text-[#927f94]">
-                Seu espaço de acolhimento
-              </p>
-            </div>
-          </div>
-        )}
-        <button
-          type="button"
-          aria-label={isCollapsed ? "Expandir menu" : "Recolher menu"}
-          aria-expanded={!isCollapsed}
-          onClick={() => setIsCollapsed((collapsed) => !collapsed)}
-          className={`flex h-10 w-full items-center rounded-xl text-sm font-medium text-[#765b78] transition-colors hover:bg-[#f8f2f9] hover:text-[#4c354e] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#94659a] ${
-            isCollapsed ? "justify-center" : "justify-between px-3"
-          }`}
-        >
-          {!isCollapsed && <span>Recolher menu</span>}
-          {isCollapsed ? (
-            <FaChevronRight aria-hidden="true" className="text-xs" />
-          ) : (
-            <FaChevronLeft aria-hidden="true" className="text-xs" />
-          )}
-        </button>
       </div>
     </aside>
   );

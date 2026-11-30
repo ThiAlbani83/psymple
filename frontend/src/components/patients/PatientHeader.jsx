@@ -1,7 +1,40 @@
 import { Link } from "react-router-dom";
-import { FaArrowLeft, FaCalendarDays } from "react-icons/fa6";
+import { useAuth } from "@clerk/react";
+import { useState } from "react";
+import { FaBoxArchive, FaArrowLeft, FaCalendarDays, FaRotate } from "react-icons/fa6";
+import { apiRequest } from "../../lib/api";
 
-export default function PatientHeader({ patient }) {
+export default function PatientHeader({ patient, onStatusChange }) {
+  const { getToken } = useAuth();
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [error, setError] = useState("");
+  const isArchived = patient.status === "Inativo";
+
+  const toggleArchive = async () => {
+    const shouldReactivate = isArchived;
+    if (
+      !shouldReactivate &&
+      !window.confirm(
+        `Arquivar ${patient.name}?\n\nAgenda, sessões, anamnese e histórico serão preservados.`,
+      )
+    ) {
+      return;
+    }
+    setIsUpdating(true);
+    setError("");
+    try {
+      const updated = await apiRequest(`/patients/${patient.id}/archive`, getToken, {
+        method: "PATCH",
+        body: JSON.stringify({ archived: !shouldReactivate }),
+      });
+      onStatusChange(updated);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   return (
     <>
       <Link
@@ -27,14 +60,49 @@ export default function PatientHeader({ patient }) {
             </p>
           </div>
         </div>
-        <Link
-          to={`/calendario?novo=1&paciente=${patient.id}`}
-          className="flex h-11 items-center gap-2 rounded-xl border border-[#eee7ef] bg-white px-4 text-sm font-semibold text-[#765b78] transition hover:bg-[#faf7fb]"
-        >
-          <FaCalendarDays aria-hidden="true" className="text-xs" />
-          Agendar sessão
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          {!isArchived && (
+            <Link
+              to={`/calendario?novo=1&paciente=${patient.id}`}
+              className="flex h-11 items-center gap-2 rounded-xl border border-[#eee7ef] bg-white px-4 text-sm font-semibold text-[#765b78] transition hover:bg-[#faf7fb]"
+            >
+              <FaCalendarDays aria-hidden="true" className="text-xs" />
+              Agendar sessão
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={toggleArchive}
+            disabled={isUpdating}
+            className={`flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition disabled:opacity-60 ${
+              isArchived
+                ? "bg-[#684d6c] text-white hover:bg-[#583e5c]"
+                : "border border-[#e3d7e5] bg-white text-[#765b78] hover:bg-[#faf7fb]"
+            }`}
+          >
+            {isArchived ? (
+              <FaRotate aria-hidden="true" className="text-xs" />
+            ) : (
+              <FaBoxArchive aria-hidden="true" className="text-xs" />
+            )}
+            {isUpdating
+              ? "Atualizando..."
+              : isArchived
+                ? "Reativar paciente"
+                : "Arquivar paciente"}
+          </button>
+        </div>
       </header>
+      {error && (
+        <p role="alert" className="mt-3 text-sm text-[#9a574f]">
+          {error}
+        </p>
+      )}
+      {isArchived && (
+        <p className="mt-4 rounded-xl border border-[#e4dfe5] bg-[#f7f4f7] px-4 py-3 text-sm text-[#766579]">
+          Paciente arquivado. Todos os dados e históricos foram preservados.
+        </p>
+      )}
     </>
   );
 }

@@ -5,11 +5,16 @@ import { usePatients } from "../hooks/usePatients";
 
 function PatientsPage() {
   const [search, setSearch] = useState("");
+  const [view, setView] = useState("active");
   const { patients, isLoading, error, reload } = usePatients();
-  const filteredPatients = patients.filter((patient) =>
-    `${patient.name} ${patient.email} ${patient.phone}`
-      .toLowerCase()
-      .includes(search.toLowerCase()),
+  const filteredPatients = patients.filter(
+    (patient) =>
+      (view === "archived"
+        ? patient.status === "Inativo"
+        : patient.status !== "Inativo") &&
+      `${patient.name} ${patient.email} ${patient.phone}`
+        .toLowerCase()
+        .includes(search.toLowerCase()),
   );
 
   return (
@@ -35,12 +40,36 @@ function PatientsPage() {
 
         <section className="overflow-hidden rounded-2xl border border-[#f0eaf1] bg-white shadow-[0_3px_14px_rgba(74,40,64,0.03)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#f0eaf1] px-5 py-4 sm:px-6">
-            <p className="text-sm font-semibold text-[#59475c]">
-              Todos os pacientes
-              <span className="ml-2 rounded-full bg-[#f4eaf5] px-2 py-0.5 text-xs text-[#765b78]">
-                {filteredPatients.length}
-              </span>
-            </p>
+            <div className="flex items-center gap-1 rounded-xl bg-[#faf7fb] p-1">
+              <button
+                type="button"
+                onClick={() => setView("active")}
+                className={`h-9 rounded-lg px-3 text-xs font-semibold ${
+                  view === "active"
+                    ? "bg-white text-[#684d6c] shadow-sm"
+                    : "text-[#958896]"
+                }`}
+              >
+                Ativos
+                <span className="ml-2 rounded-full bg-[#f4eaf5] px-2 py-0.5 text-[10px]">
+                  {patients.filter((patient) => patient.status !== "Inativo").length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("archived")}
+                className={`h-9 rounded-lg px-3 text-xs font-semibold ${
+                  view === "archived"
+                    ? "bg-white text-[#684d6c] shadow-sm"
+                    : "text-[#958896]"
+                }`}
+              >
+                Arquivados
+                <span className="ml-2 rounded-full bg-[#f0edf0] px-2 py-0.5 text-[10px]">
+                  {patients.filter((patient) => patient.status === "Inativo").length}
+                </span>
+              </button>
+            </div>
             <label className="relative w-full sm:w-72">
               <span className="sr-only">Buscar pacientes</span>
               <FaMagnifyingGlass
@@ -164,7 +193,9 @@ function PatientsPage() {
                       colSpan="8"
                       className="px-6 py-10 text-center text-sm text-[#958896]"
                     >
-                      Nenhum paciente encontrado.
+                      {view === "archived"
+                        ? "Nenhum paciente arquivado."
+                        : "Nenhum paciente ativo encontrado."}
                     </td>
                   </tr>
                 )}

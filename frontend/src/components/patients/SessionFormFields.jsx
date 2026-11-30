@@ -42,7 +42,13 @@ export default function SessionFormFields({ draft, onChange }) {
         </label>
       </div>
       <div className="mt-4 grid gap-4">
-        {clinicalFields.map(([field, label, placeholder]) => (
+        {clinicalFields
+          .filter(
+            ([field]) =>
+              !draft.templateFieldKeys ||
+              draft.templateFieldKeys.includes(field),
+          )
+          .map(([field, label, placeholder]) => (
           <label key={field} className="text-sm font-medium text-[#665866]">
             {label}
             <textarea
@@ -51,6 +57,26 @@ export default function SessionFormFields({ draft, onChange }) {
               onChange={(event) => updateField(field, event.target.value)}
               placeholder={placeholder}
               className="mt-2 w-full resize-none rounded-xl border border-[#eee7ef] px-3.5 py-3 text-sm leading-6 text-[#4c3b4e] outline-none placeholder:text-[#ad9ead] focus:border-[#c5a6c8] focus:ring-4 focus:ring-[#f4eaf5]"
+            />
+          </label>
+          ))}
+        {(draft.customFields || []).map((field, index) => (
+          <label key={field.key} className="text-sm font-medium text-[#665866]">
+            {field.label}
+            <textarea
+              rows="3"
+              value={field.value || ""}
+              onChange={(event) =>
+                onChange({
+                  ...draft,
+                  customFields: draft.customFields.map((item, itemIndex) =>
+                    itemIndex === index
+                      ? { ...item, value: event.target.value }
+                      : item,
+                  ),
+                })
+              }
+              className="mt-2 w-full resize-none rounded-xl border border-[#eee7ef] px-3.5 py-3 text-sm leading-6 text-[#4c3b4e] outline-none focus:border-[#c5a6c8]"
             />
           </label>
         ))}

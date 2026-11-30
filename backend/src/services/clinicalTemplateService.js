@@ -80,7 +80,19 @@ export async function ensureClinicalPresets(ownerId) {
     presets.map((preset) => ({
       updateOne: {
         filter: { ownerId, name: preset.name },
-        update: { $setOnInsert: { ownerId, ...preset, isPreset: true } },
+        update: {
+          $setOnInsert: {
+            ownerId,
+            ...preset,
+            fields: [
+              { key: "summary", label: "Resumo da sessão", content: preset.summary, order: 0 },
+              { key: "interventions", label: "Intervenções realizadas", content: preset.interventions, order: 1 },
+              { key: "observations", label: "Observações clínicas", content: preset.observations, order: 2 },
+              { key: "plan", label: "Próximos passos", content: preset.plan, order: 3 },
+            ],
+            isPreset: true,
+          },
+        },
         upsert: true,
       },
     })),

@@ -29,6 +29,20 @@ const sessionSchema = new mongoose.Schema(
     interventions: { type: String, trim: true, default: "" },
     observations: { type: String, trim: true, default: "" },
     plan: { type: String, trim: true, default: "" },
+    customFields: {
+      type: [
+        new mongoose.Schema(
+          {
+            key: { type: String, required: true, trim: true },
+            label: { type: String, required: true, trim: true },
+            value: { type: String, trim: true, default: "" },
+          },
+          { _id: false },
+        ),
+      ],
+      default: [],
+    },
+    templateFieldKeys: { type: [String], default: [] },
     archived: { type: Boolean, default: true },
   },
   { timestamps: true },

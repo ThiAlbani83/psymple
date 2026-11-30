@@ -19,6 +19,9 @@ export default function AnamnesisTemplatesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
+  const [showPresets, setShowPresets] = useState(
+    () => localStorage.getItem("psych.showAnamnesisPresets") !== "false",
+  );
 
   const loadTemplates = useCallback(async () => {
     const data = await apiRequest("/anamnesis-templates", getToken);
@@ -126,14 +129,31 @@ export default function AnamnesisTemplatesPage() {
               inicial.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={openNew}
-            className="flex h-11 items-center gap-2 rounded-xl bg-[#684d6c] px-4 text-sm font-semibold text-white"
-          >
-            <FaPlus aria-hidden="true" className="text-xs" />
-            Novo modelo
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex h-11 cursor-pointer items-center gap-3 rounded-xl border border-[#eee7ef] bg-white px-4 text-sm font-medium text-[#665866]">
+              <input
+                type="checkbox"
+                checked={showPresets}
+                onChange={(event) => {
+                  setShowPresets(event.target.checked);
+                  localStorage.setItem(
+                    "psych.showAnamnesisPresets",
+                    String(event.target.checked),
+                  );
+                }}
+                className="size-4 accent-[#684d6c]"
+              />
+              Mostrar modelos prontos
+            </label>
+            <button
+              type="button"
+              onClick={openNew}
+              className="flex h-11 items-center gap-2 rounded-xl bg-[#684d6c] px-4 text-sm font-semibold text-white"
+            >
+              <FaPlus aria-hidden="true" className="text-xs" />
+              Novo modelo
+            </button>
+          </div>
         </header>
 
         {isEditing && (
@@ -278,7 +298,9 @@ export default function AnamnesisTemplatesPage() {
             </p>
           ) : (
             <section className="mt-7 grid gap-4 md:grid-cols-2">
-              {templates.map((template) => (
+              {templates
+                .filter((template) => showPresets || !template.isPreset)
+                .map((template) => (
                 <article
                   key={template.id}
                   className="rounded-2xl border border-[#f0eaf1] bg-white p-5 shadow-sm"
@@ -331,7 +353,7 @@ export default function AnamnesisTemplatesPage() {
                     )}
                   </div>
                 </article>
-              ))}
+                ))}
             </section>
           ))}
       </div>

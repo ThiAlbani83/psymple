@@ -72,6 +72,16 @@ function sessionInput(body, fallbackType) {
     interventions: String(body.interventions || "").trim(),
     observations: String(body.observations || "").trim(),
     plan: String(body.plan || "").trim(),
+    customFields: Array.isArray(body.customFields)
+      ? body.customFields.map((field) => ({
+          key: String(field?.key || "").trim(),
+          label: String(field?.label || "").trim(),
+          value: String(field?.value || "").trim(),
+        }))
+      : [],
+    templateFieldKeys: Array.isArray(body.templateFieldKeys)
+      ? body.templateFieldKeys.map((key) => String(key))
+      : [],
     archived: true,
   };
 }

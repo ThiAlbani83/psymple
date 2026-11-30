@@ -100,7 +100,12 @@ function PatientDetailsPage() {
   return (
     <main className="h-screen min-w-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-[1440px] px-5 py-7 sm:px-8 sm:py-9 lg:px-11">
-        <PatientHeader patient={patient} />
+        <PatientHeader
+          patient={patient}
+          onStatusChange={(updated) =>
+            setPatient((current) => ({ ...current, ...updated }))
+          }
+        />
 
         <section className="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.65fr)]">
           <article className="overflow-hidden rounded-2xl border border-[#f0eaf1] bg-white shadow-[0_3px_14px_rgba(74,40,64,0.03)]">

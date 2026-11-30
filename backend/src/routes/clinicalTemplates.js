@@ -11,6 +11,37 @@ const router = Router();
 router.use(requireApiAuth);
 router.use(requireEntitlement);
 
+function templateInput(body) {
+  const fields = Array.isArray(body.fields)
+    ? body.fields.map((field, index) => ({
+        key:
+          String(field.key || "")
+            .trim()
+            .replace(/\s+/g, "_")
+            .toLowerCase() || `campo_${index + 1}`,
+        label: String(field.label || "").trim(),
+        content: String(field.content || "").trim(),
+        order: index,
+      }))
+    : [];
+  if (
+    fields.length === 0 ||
+    fields.some((field) => !field.label) ||
+    new Set(fields.map((field) => field.key)).size !== fields.length
+  ) {
+    throw new mongoose.Error.ValidationError();
+  }
+  return {
+    name: String(body.name || "").trim(),
+    approach: body.approach || "Personalizado",
+    summary: String(body.summary || "").trim(),
+    interventions: String(body.interventions || "").trim(),
+    observations: String(body.observations || "").trim(),
+    plan: String(body.plan || "").trim(),
+    fields,
+  };
+}
+
 router.get("/", async (request, response, next) => {
   try {
     const { userId } = getAuth(request);
@@ -29,18 +60,14 @@ router.get("/", async (request, response, next) => {
 router.post("/", async (request, response, next) => {
   try {
     const { userId } = getAuth(request);
-    const name = String(request.body.name || "").trim();
+    const data = templateInput(request.body);
+    const name = data.name;
     if (!name) {
       return response.status(400).json({ error: "Informe o nome do modelo." });
     }
     const template = await ClinicalTemplate.create({
       ownerId: userId,
-      name,
-      approach: request.body.approach || "Personalizado",
-      summary: String(request.body.summary || "").trim(),
-      interventions: String(request.body.interventions || "").trim(),
-      observations: String(request.body.observations || "").trim(),
-      plan: String(request.body.plan || "").trim(),
+      ...data,
       isPreset: false,
     });
     response.status(201).json(template);
@@ -66,12 +93,7 @@ router.patch("/:templateId", async (request, response, next) => {
     if (!template) {
       return response.status(404).json({ error: "Modelo personalizado não encontrado." });
     }
-    template.name = String(request.body.name || "").trim();
-    template.approach = request.body.approach || "Personalizado";
-    template.summary = String(request.body.summary || "").trim();
-    template.interventions = String(request.body.interventions || "").trim();
-    template.observations = String(request.body.observations || "").trim();
-    template.plan = String(request.body.plan || "").trim();
+    Object.assign(template, templateInput(request.body));
     await template.save();
     response.json(template);
   } catch (error) {

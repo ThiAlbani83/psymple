@@ -69,6 +69,11 @@ router.post("/", async (request, response, next) => {
     if (!patient) {
       return response.status(404).json({ error: "Paciente não encontrado." });
     }
+    if (patient.status === "Inativo") {
+      return response.status(409).json({
+        error: "Reative o paciente antes de criar um novo agendamento.",
+      });
+    }
     if (request.body.reminderEnabled && !patient.whatsappConsent) {
       return response.status(409).json({
         error:
@@ -115,6 +120,14 @@ router.post("/", async (request, response, next) => {
       cancellationCharge,
       packageId: packageItem?._id || null,
     });
+    if (packageItem) {
+      packageItem.sessionsUsed += 1;
+      packageItem.status =
+        packageItem.sessionsUsed >= packageItem.sessionsTotal
+          ? "completed"
+          : "active";
+      await packageItem.save();
+    }
     if (appointment.feeAmount > 0) {
       await FinancialEntry.create({
         ownerId: userId,
@@ -335,10 +348,16 @@ router.patch("/:appointmentId/status", async (request, response, next) => {
           ownerId: userId,
         });
         if (packageItem) {
-          const consumedBefore = ["Realizado", "Falta"].includes(
-            previousAppointment.status,
-          );
-          const consumedNow = ["Realizado", "Falta"].includes(status);
+          const consumedBefore =
+            previousAppointment.status === "Agendado" ||
+            ["Realizado", "Falta"].includes(previousAppointment.status) ||
+            (previousAppointment.status === "Cancelado" &&
+              previousAppointment.cancellationCharge > 0);
+          const consumedNow =
+            status === "Agendado" ||
+            ["Realizado", "Falta"].includes(status) ||
+            (status === "Cancelado" &&
+              appointment.cancellationCharge > 0);
           if (!consumedBefore && consumedNow) {
             packageItem.sessionsUsed = Math.min(
               packageItem.sessionsTotal,
@@ -494,6 +513,24 @@ router.delete("/:appointmentId", async (request, response, next) => {
       return response
         .status(404)
         .json({ error: "Agendamento não encontrado." });
+    }
+    if (
+      appointment.packageId &&
+      (appointment.status === "Agendado" ||
+        appointment.status === "Realizado" ||
+        appointment.status === "Falta" ||
+        (appointment.status === "Cancelado" &&
+          appointment.cancellationCharge > 0))
+    ) {
+      const packageItem = await PatientPackage.findById(appointment.packageId);
+      if (packageItem) {
+        packageItem.sessionsUsed = Math.max(0, packageItem.sessionsUsed - 1);
+        packageItem.status =
+          packageItem.sessionsUsed >= packageItem.sessionsTotal
+            ? "completed"
+            : "active";
+        await packageItem.save();
+      }
     }
 
     return response.status(204).end();

@@ -41,6 +41,9 @@ export default function ScheduleTools({
   const [count, setCount] = useState(8);
   const [modality, setModality] = useState("Presencial");
   const [notes] = useState("");
+  const [packageId, setPackageId] = useState("");
+  const [packages, setPackages] = useState([]);
+  const [feeAmount, setFeeAmount] = useState("");
   const [blockTitle, setBlockTitle] = useState("Horário indisponível");
   const [preferredDays, setPreferredDays] = useState([]);
   const [preferredPeriod, setPreferredPeriod] = useState("any");
@@ -83,6 +86,28 @@ export default function ScheduleTools({
     };
   }, [getToken]);
 
+  useEffect(() => {
+    let isActive = true;
+    if (!patientId) {
+      return () => {
+        isActive = false;
+      };
+    }
+    apiRequest(
+      `/finance/packages?patientId=${encodeURIComponent(patientId)}`,
+      getToken,
+    )
+      .then((data) => {
+        if (isActive) setPackages(data);
+      })
+      .catch((requestError) => {
+        if (isActive) setError(requestError.message);
+      });
+    return () => {
+      isActive = false;
+    };
+  }, [getToken, patientId]);
+
   const run = async (callback) => {
     setIsSaving(true);
     setError("");
@@ -108,6 +133,8 @@ export default function ScheduleTools({
           count,
           modality,
           notes,
+          packageId: packageId || null,
+          feeAmount: packageId ? 0 : Number(feeAmount || 0),
         }),
       });
       setMessage(
@@ -238,7 +265,11 @@ export default function ScheduleTools({
               Paciente
               <select
                 value={patientId}
-                onChange={(event) => setPatientId(event.target.value)}
+                onChange={(event) => {
+                  setPatientId(event.target.value);
+                  setPackageId("");
+                  setPackages([]);
+                }}
                 className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] bg-white px-3 text-sm"
               >
                 <option value="">Selecione</option>
@@ -291,7 +322,41 @@ export default function ScheduleTools({
               />
             </label>
           </div>
-          <div className="mt-3 flex flex-wrap justify-end gap-2">
+          <div className="mt-3 flex flex-wrap items-end justify-end gap-2">
+            <label className="text-xs font-medium text-[#766579]">
+              Pacote
+              <select
+                value={packageId}
+                onChange={(event) => setPackageId(event.target.value)}
+                disabled={!patientId || packages.length === 0}
+                className="mt-1.5 h-10 min-w-52 rounded-lg border border-[#eee7ef] bg-white px-3 text-sm disabled:bg-[#f5f2f5]"
+              >
+                <option value="">Sessão avulsa</option>
+                {packages.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name} ({item.sessionsTotal - item.sessionsUsed} restantes)
+                  </option>
+                ))}
+              </select>
+              {patientId && packages.length === 0 && (
+                <span className="mt-1 block text-[10px] text-[#99899a]">
+                  Sem pacote ativo
+                </span>
+              )}
+            </label>
+            <label className="text-xs font-medium text-[#766579]">
+              Valor por sessão
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={packageId ? "0" : feeAmount}
+                disabled={Boolean(packageId)}
+                onChange={(event) => setFeeAmount(event.target.value)}
+                placeholder="R$ 0,00"
+                className="mt-1.5 h-10 w-32 rounded-lg border border-[#eee7ef] px-3 text-sm disabled:bg-[#f5f2f5]"
+              />
+            </label>
             <select
               value={modality}
               onChange={(event) => setModality(event.target.value)}
@@ -392,7 +457,11 @@ export default function ScheduleTools({
               Paciente
               <select
                 value={patientId}
-                onChange={(event) => setPatientId(event.target.value)}
+                onChange={(event) => {
+                  setPatientId(event.target.value);
+                  setPackageId("");
+                  setPackages([]);
+                }}
                 className="mt-1.5 h-10 w-full rounded-lg border border-[#eee7ef] bg-white px-3 text-sm"
               >
                 <option value="">Selecione</option>

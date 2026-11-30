@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { env } from "./env.js";
 import { Appointment } from "../models/Appointment.js";
 import { randomUUID } from "node:crypto";
+import { FinancialEntry } from "../models/FinancialEntry.js";
 
 export async function connectDatabase() {
   await mongoose.connect(env.mongoDbUri);
@@ -35,5 +36,13 @@ export async function connectDatabase() {
   }
 
   await Appointment.syncIndexes();
+  const financialIndexes = await FinancialEntry.collection.indexes();
+  const legacyFinancialIndex = financialIndexes.find(
+    (index) => index.name === "ownerId_1_appointmentId_1_kind_1",
+  );
+  if (legacyFinancialIndex) {
+    await FinancialEntry.collection.dropIndex(legacyFinancialIndex.name);
+  }
+  await FinancialEntry.syncIndexes();
   console.log("MongoDB conectado");
 }

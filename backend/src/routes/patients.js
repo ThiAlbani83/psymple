@@ -271,6 +271,31 @@ router.patch("/:patientId", async (request, response, next) => {
   }
 });
 
+router.patch("/:patientId/archive", async (request, response, next) => {
+  try {
+    if (!mongoose.isValidObjectId(request.params.patientId)) {
+      return response.status(404).json({ error: "Paciente não encontrado." });
+    }
+    const { userId } = getAuth(request);
+    const patient = await Patient.findOne({
+      _id: request.params.patientId,
+      ownerId: userId,
+    });
+    if (!patient) {
+      return response.status(404).json({ error: "Paciente não encontrado." });
+    }
+
+    patient.status = request.body.archived ? "Inativo" : "Ativo";
+    await patient.save();
+    return response.json(serializePatient(patient, null, null, true));
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return response.status(400).json({ error: "Não foi possível alterar o paciente." });
+    }
+    return next(error);
+  }
+});
+
 router.get("/:patientId", async (request, response, next) => {
   try {
     if (!mongoose.isValidObjectId(request.params.patientId)) {
