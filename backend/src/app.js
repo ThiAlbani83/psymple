@@ -16,6 +16,7 @@ export const app = express();
 
 app.use(
   cors({
+    exposedHeaders: ["Content-Disposition"],
     origin(origin, callback) {
       if (!origin || env.corsAllowedOrigins.includes(origin)) {
         callback(null, true);

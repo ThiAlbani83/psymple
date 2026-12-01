@@ -11,6 +11,15 @@ const legalAcceptanceSchema = new mongoose.Schema(
   { _id: false },
 );
 
+const dataExportSchema = new mongoose.Schema(
+  {
+    requestedAt: { type: Date, required: true, default: Date.now },
+    format: { type: String, required: true, default: "json" },
+    recordCounts: { type: Map, of: Number, default: {} },
+  },
+  { _id: false },
+);
+
 const accountSchema = new mongoose.Schema(
   {
     ownerId: {
@@ -34,6 +43,7 @@ const accountSchema = new mongoose.Schema(
     professionalDocument: { type: String, trim: true, default: "" },
     professionalAddress: { type: String, trim: true, default: "" },
     legalAcceptances: { type: [legalAcceptanceSchema], default: [] },
+    dataExports: { type: [dataExportSchema], default: [] },
   },
   { timestamps: true },
 );

@@ -117,9 +117,19 @@ export default function PrivacyPage() {
           seguir a regulamentação aplicável ao profissional.
         </p>
         <p>
-          Após o cancelamento, a recuperação, exportação e eliminação serão
-          executadas segundo prazo e procedimento publicados no contrato. Dados
-          de backup podem permanecer até a expiração segura dos ciclos de backup.
+          Após o cancelamento, o profissional autenticado continua podendo
+          solicitar a exportação dos dados da própria conta no painel de
+          assinatura. O arquivo estruturado inclui as informações disponíveis
+          na plataforma, inclusive anexos e documentos clínicos. A solicitação,
+          a data e a quantidade de registros por categoria são registradas para
+          segurança e auditoria.
+        </p>
+        <p>
+          O acesso operacional aos dados é encerrado conforme o contrato, mas
+          determinados dados podem permanecer bloqueados pelo período necessário
+          às obrigações legais, profissionais, de segurança e exercício regular
+          de direitos. Dados de backup podem permanecer até a expiração segura
+          dos ciclos de backup.
         </p>
       </LegalSection>
 

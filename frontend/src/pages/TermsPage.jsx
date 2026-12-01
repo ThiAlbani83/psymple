@@ -102,9 +102,19 @@ export default function TermsPage() {
           medida.
         </p>
         <p>
-          Ao encerrar a assinatura, a exportação e o tratamento posterior dos
-          dados seguirão a Política de Privacidade e as obrigações legais ou
-          profissionais de retenção.
+          Ao encerrar a assinatura, o profissional autenticado poderá gerar a
+          exportação de sua conta pelo painel de assinatura, mesmo sem acesso
+          aos demais recursos operacionais. A exportação será entregue em
+          arquivo estruturado e poderá conter dados pessoais, dados de saúde e
+          anexos; seu armazenamento e uso posterior são responsabilidade do
+          profissional.
+        </p>
+        <p>
+          A geração da exportação será registrada na conta sem duplicar o
+          conteúdo exportado. Depois do prazo de acesso aplicável, os dados
+          permanecerão com acesso bloqueado apenas pelo período necessário às
+          obrigações legais, profissionais, de segurança e exercício de direitos,
+          conforme a Política de Privacidade.
         </p>
       </LegalSection>
 

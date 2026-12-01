@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useAuth, useClerk, useUser } from "@clerk/react";
 import { Link, Navigate } from "react-router-dom";
 import {
@@ -7,6 +8,7 @@ import {
   FaShieldHeart,
 } from "react-icons/fa6";
 import { useAccount } from "../hooks/useAccount";
+import { apiRequestFile } from "../lib/api";
 import logo from "../assets/logo.png";
 
 const features = [
@@ -45,10 +47,13 @@ const plans = [
 ];
 
 export default function SubscriptionPage() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
   const { signOut } = useClerk();
   const { user } = useUser();
   const { account, isLoading, error, reload } = useAccount();
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+  const [exported, setExported] = useState(false);
   const isTrial = account?.planStatus === "trialing";
   const trialEndDate = account?.trialEndsAt
     ? new Date(account.trialEndsAt).toLocaleDateString("pt-BR", {
@@ -56,6 +61,36 @@ export default function SubscriptionPage() {
         month: "long",
       })
     : null;
+
+  const exportData = async () => {
+    const confirmed = window.confirm(
+      "A exportação contém dados pessoais e dados de saúde. Baixar agora em um dispositivo seguro?",
+    );
+    if (!confirmed) return;
+
+    setIsExporting(true);
+    setExportError("");
+    setExported(false);
+    try {
+      const { blob, filename } = await apiRequestFile(
+        "/account/export",
+        getToken,
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+      setExported(true);
+    } catch (requestError) {
+      setExportError(requestError.message);
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   if (!isLoaded) {
     return (
@@ -82,7 +117,7 @@ export default function SubscriptionPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#faf8fb]">
+    <main className="h-dvh w-full overflow-y-auto overscroll-contain bg-[#faf8fb]">
       <header className="border-b border-[#eee7ef] bg-white">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
           <img src={logo} alt="Psymple" className="h-12 w-48 object-cover" />
@@ -257,6 +292,50 @@ export default function SubscriptionPage() {
               </div>
             </section>
           </aside>
+        </section>
+
+        <section className="mx-auto mt-7 max-w-3xl rounded-2xl border border-[#eadfed] bg-white p-5 sm:p-6">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-[#453748]">
+                Exportar seus dados
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-[#877b89]">
+                Baixe pacientes, prontuários, anexos, documentos, agenda,
+                financeiro e configurações da conta em um arquivo JSON. A
+                exportação continua disponível depois do fim da assinatura.
+              </p>
+              <p className="mt-2 text-xs leading-5 text-[#9a574f]">
+                O arquivo pode conter dados clínicos. Use um dispositivo seguro,
+                não o compartilhe por canais não protegidos e elimine cópias
+                desnecessárias.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={exportData}
+              disabled={isExporting}
+              className="shrink-0 rounded-xl border border-[#765b78] px-4 py-3 text-sm font-semibold text-[#765b78] disabled:cursor-wait disabled:opacity-60"
+            >
+              {isExporting ? "Gerando arquivo..." : "Baixar meus dados"}
+            </button>
+          </div>
+          {exportError && (
+            <p role="alert" className="mt-4 text-sm text-[#9a574f]">
+              {exportError}
+            </p>
+          )}
+          {exported && (
+            <p role="status" className="mt-4 text-sm text-[#52745a]">
+              Exportação concluída. Verifique a pasta de downloads.
+            </p>
+          )}
+          <p className="mt-4 border-t border-[#f0eaf1] pt-4 text-xs leading-5 text-[#958896]">
+            O cancelamento encerra o acesso operacional quando o período pago
+            terminar. Os dados permanecem bloqueados somente pelo tempo
+            necessário às obrigações legais, profissionais e de segurança,
+            conforme os Termos de Uso e a Política de Privacidade.
+          </p>
         </section>
 
         <p className="mt-7 text-center text-xs text-[#99899a]">

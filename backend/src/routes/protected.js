@@ -10,6 +10,7 @@ import { Patient } from "../models/Patient.js";
 import { Session } from "../models/Session.js";
 import { FinancialEntry } from "../models/FinancialEntry.js";
 import { PatientPackage } from "../models/PatientPackage.js";
+import { createAccountExport } from "../services/dataExportService.js";
 
 const router = Router();
 
@@ -60,6 +61,26 @@ router.get("/account", requireApiAuth, async (request, response, next) => {
     next(error);
   }
 });
+
+router.get(
+  "/account/export",
+  requireApiAuth,
+  async (request, response, next) => {
+    try {
+      const { userId } = getAuth(request);
+      const exportedData = await createAccountExport(userId);
+      const exportDate = new Date().toISOString().slice(0, 10);
+      response.set({
+        "Cache-Control": "no-store, max-age=0",
+        "Content-Type": "application/json; charset=utf-8",
+        "Content-Disposition": `attachment; filename="psymple-exportacao-${exportDate}.json"`,
+      });
+      response.status(200).send(JSON.stringify(exportedData, null, 2));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 router.post("/account/accept-legal", requireApiAuth, async (request, response, next) => {
   try {

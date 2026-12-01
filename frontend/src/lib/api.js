@@ -40,3 +40,34 @@ export async function apiRequest(path, getToken, options = {}) {
 
   return data;
 }
+
+export async function apiRequestFile(path, getToken) {
+  const token = await getToken();
+
+  if (!token) {
+    throw new Error("Sua sessão expirou. Entre novamente.");
+  }
+
+  const response = await fetch(
+    `${import.meta.env.VITE_API_URL || "http://localhost:3001"}/api${path}`,
+    {
+      headers: {
+        Accept: "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+    throw new Error(data?.error || "Não foi possível gerar a exportação.");
+  }
+
+  const disposition = response.headers.get("Content-Disposition") || "";
+  const encodedName = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+  const filename = encodedName
+    ? decodeURIComponent(encodedName[1].replace(/"/g, ""))
+    : "psymple-exportacao.json";
+
+  return { blob: await response.blob(), filename };
+}
