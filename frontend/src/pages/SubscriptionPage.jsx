@@ -12,7 +12,7 @@ import logo from "../assets/logo.png";
 const features = [
   "Gestão completa de pacientes",
   "Agenda e controle de agendamentos",
-  "Prontuários e registro de sessões",
+  "Prontuário e registros clínicos",
   "Indicadores do consultório",
   "Dados protegidos por profissional",
 ];

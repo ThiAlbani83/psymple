@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@clerk/react";
 import {
+  FaChevronDown,
   FaChevronLeft,
   FaChevronRight,
+  FaPlay,
   FaPlus,
   FaTrash,
 } from "react-icons/fa6";
@@ -11,9 +13,24 @@ import { usePatients } from "../hooks/usePatients";
 import { useAppointments } from "../hooks/useAppointments";
 import ReminderPanel from "../components/appointments/ReminderPanel";
 import ScheduleTools from "../components/appointments/ScheduleTools";
+import AttendancePanel from "../components/appointments/AttendancePanel";
 import { apiRequest } from "../lib/api";
+import { primeAttendanceAlarm } from "../lib/attendanceAlarm";
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const ACTIVE_ATTENDANCE_KEY = "psych.activeAttendance";
+
+function loadActiveAttendanceId() {
+  try {
+    return (
+      JSON.parse(localStorage.getItem(ACTIVE_ATTENDANCE_KEY) || "null")
+        ?.appointmentId || ""
+    );
+  } catch {
+    localStorage.removeItem(ACTIVE_ATTENDANCE_KEY);
+    return "";
+  }
+}
 
 function toDateKey(date) {
   const year = date.getFullYear();
@@ -54,6 +71,11 @@ export default function CalendarPage() {
   const [packageId, setPackageId] = useState("");
   const [packages, setPackages] = useState([]);
   const [financeError, setFinanceError] = useState("");
+  const [activeAttendanceId, setActiveAttendanceId] = useState(
+    loadActiveAttendanceId,
+  );
+  const [isSavingAttendance, setIsSavingAttendance] = useState(false);
+  const [attendanceError, setAttendanceError] = useState("");
   const {
     appointments,
     isLoading: appointmentsLoading,
@@ -65,6 +87,9 @@ export default function CalendarPage() {
     updateReminderSettings,
     reloadAppointments,
   } = useAppointments();
+  const activeAttendance = appointments.find(
+    (appointment) => appointment.id === activeAttendanceId,
+  );
 
   useEffect(() => {
     let isActive = true;
@@ -166,11 +191,63 @@ export default function CalendarPage() {
 
     if (status === "Realizado" && updated?.sessionId) {
       const search = new URLSearchParams({
-        aba: "sessoes",
+        aba: "prontuario",
         sessao: updated.sessionId,
       });
       navigate(`/pacientes/${appointment.patientId}?${search.toString()}`);
     }
+  };
+
+  const startAttendance = (appointment) => {
+    primeAttendanceAlarm();
+    localStorage.setItem(
+      ACTIVE_ATTENDANCE_KEY,
+      JSON.stringify({ appointmentId: appointment.id }),
+    );
+    setAttendanceError("");
+    setActiveAttendanceId(appointment.id);
+  };
+
+  const finishAttendance = async (draft) => {
+    setIsSavingAttendance(true);
+    setAttendanceError("");
+
+    try {
+      const completed = await updateAppointmentStatus(
+        activeAttendance.id,
+        "Realizado",
+      );
+      if (!completed?.sessionId) {
+        setAttendanceError(
+          "Não foi possível preparar o prontuário deste atendimento.",
+        );
+        return false;
+      }
+
+      await apiRequest(
+        `/patients/${activeAttendance.patientId}/sessions/${completed.sessionId}`,
+        getToken,
+        {
+          method: "PATCH",
+          body: JSON.stringify(draft),
+        },
+      );
+      localStorage.removeItem(ACTIVE_ATTENDANCE_KEY);
+      setActiveAttendanceId("");
+      window.dispatchEvent(new Event("psych-alerts-refresh"));
+      return true;
+    } catch (requestError) {
+      setAttendanceError(requestError.message);
+      return false;
+    } finally {
+      setIsSavingAttendance(false);
+    }
+  };
+
+  const cancelAttendance = () => {
+    localStorage.removeItem(ACTIVE_ATTENDANCE_KEY);
+    setAttendanceError("");
+    setActiveAttendanceId("");
   };
 
   const toggleForm = () => {
@@ -205,7 +282,7 @@ export default function CalendarPage() {
         <header className="mb-7 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-[#3e3141] sm:text-[30px]">
-              Calendário
+              Agenda
             </h1>
             <p className="mt-1 text-sm text-[#877b89]">
               Organize horários e acompanhe os atendimentos.
@@ -641,27 +718,49 @@ export default function CalendarPage() {
                       </span>
                     )}
                   </div>
-                  {!isBlock && <label>
-                    <span className="sr-only">
-                      Status do agendamento de {patient?.name || "paciente"}
-                    </span>
-                    <select
-                      value={appointment.status || "Agendado"}
-                      onChange={(event) =>
-                        changeAppointmentStatus(
-                          appointment,
-                          event.target.value,
-                        )
-                      }
-                      disabled={isSaving}
-                      className="h-9 rounded-lg border border-[#eee7ef] bg-white px-2 text-xs font-semibold text-[#665866] outline-none disabled:opacity-60"
+                  {!isBlock && appointment.status !== "Realizado" && (
+                    <label className="relative">
+                      <span className="sr-only">
+                        Status do agendamento de {patient?.name || "paciente"}
+                      </span>
+                      <select
+                        value={appointment.status || "Agendado"}
+                        onChange={(event) =>
+                          changeAppointmentStatus(
+                            appointment,
+                            event.target.value,
+                          )
+                        }
+                        disabled={isSaving}
+                        className={`h-10 appearance-none rounded-xl border py-0 pl-3.5 pr-9 text-xs font-semibold outline-none transition focus:ring-4 disabled:cursor-wait disabled:opacity-60 ${
+                          appointment.status === "Falta"
+                            ? "border-[#efdcc9] bg-[#fff8ef] text-[#94683f] focus:border-[#d8ae80] focus:ring-[#fbf0e4]"
+                            : appointment.status === "Cancelado"
+                              ? "border-[#e7dfe8] bg-[#f8f5f8] text-[#766879] focus:border-[#cbbdcd] focus:ring-[#f2eff2]"
+                              : "border-[#ddd0df] bg-[#f9f5fa] text-[#684d6c] focus:border-[#b99cbd] focus:ring-[#f4eaf5]"
+                        }`}
+                      >
+                        <option>Agendado</option>
+                        <option>Falta</option>
+                        <option>Cancelado</option>
+                      </select>
+                      <FaChevronDown
+                        aria-hidden="true"
+                        className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[10px] text-[#8c728f]"
+                      />
+                    </label>
+                  )}
+                  {!isBlock && appointment.status === "Agendado" && (
+                    <button
+                      type="button"
+                      onClick={() => startAttendance(appointment)}
+                      disabled={isSaving || Boolean(activeAttendance)}
+                      className="flex h-9 items-center gap-2 rounded-lg bg-[#684d6c] px-3 text-xs font-semibold text-white transition hover:bg-[#583e5c] disabled:cursor-not-allowed disabled:opacity-50"
                     >
-                      <option>Agendado</option>
-                      <option>Realizado</option>
-                      <option>Falta</option>
-                      <option>Cancelado</option>
-                    </select>
-                  </label>}
+                      <FaPlay aria-hidden="true" className="text-[10px]" />
+                      Iniciar atendimento
+                    </button>
+                  )}
                   {!isBlock && appointment.status === "Agendado" && (
                     <button
                       type="button"
@@ -705,6 +804,17 @@ export default function CalendarPage() {
           </div>
         </section>
       </div>
+      {activeAttendance && (
+        <AttendancePanel
+          key={activeAttendance.id}
+          appointment={activeAttendance}
+          patient={getPatient(activeAttendance.patientId)}
+          isSaving={isSavingAttendance}
+          error={attendanceError}
+          onFinish={finishAttendance}
+          onCancel={cancelAttendance}
+        />
+      )}
     </main>
   );
 }

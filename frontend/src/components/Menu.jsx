@@ -15,7 +15,7 @@ const menuGroups = [
     items: [
       { label: "Visão Geral", icon: FaHouse, to: "/" },
       { label: "Pacientes", icon: FaUserGroup, to: "/pacientes" },
-      { label: "Calendário", icon: FaCalendarDays, to: "/calendario" },
+      { label: "Agenda", icon: FaCalendarDays, to: "/calendario" },
     ],
   },
   {

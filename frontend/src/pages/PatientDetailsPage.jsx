@@ -4,7 +4,6 @@ import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { apiRequest } from "../lib/api";
 import { usePatientSessions } from "../hooks/usePatientSessions";
 import PatientHeader from "../components/patients/PatientHeader";
-import MedicalRecord from "../components/patients/MedicalRecord";
 import SessionList from "../components/patients/SessionList";
 import PatientSidebar from "../components/patients/PatientSidebar";
 import EditPatientForm from "../components/patients/EditPatientForm";
@@ -16,7 +15,9 @@ function PatientDetailsPage() {
   const [searchParams] = useSearchParams();
   const { getToken } = useAuth();
   const [activeTab, setActiveTab] = useState(
-    searchParams.get("aba") === "sessoes" ? "sessoes" : "jornada",
+    ["sessoes", "prontuario"].includes(searchParams.get("aba"))
+      ? "prontuario"
+      : "jornada",
   );
   const [patient, setPatient] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -40,7 +41,7 @@ function PatientDetailsPage() {
         body: JSON.stringify(payload),
       });
       setPatient((current) => ({ ...current, ...updatedPatient }));
-      setActiveTab("prontuario");
+      setActiveTab("jornada");
     } catch (requestError) {
       setPatientSaveError(requestError.message);
     } finally {
@@ -114,7 +115,6 @@ function PatientDetailsPage() {
                 ["jornada", "Jornada clínica"],
                 ["prontuario", "Prontuário"],
                 ["anamnese", "Anamnese"],
-                ["sessoes", "Sessões"],
                 ["dados", "Dados cadastrais"],
               ].map(([id, label]) => (
                 <button
@@ -135,17 +135,15 @@ function PatientDetailsPage() {
             {activeTab === "jornada" ? (
               <ClinicalJourney patientId={patientId} />
             ) : activeTab === "prontuario" ? (
-              <MedicalRecord patientId={patientId} />
+              <SessionList {...sessionState} />
             ) : activeTab === "anamnese" ? (
               <Anamnesis patientId={patientId} />
-            ) : activeTab === "sessoes" ? (
-              <SessionList {...sessionState} />
             ) : (
               <EditPatientForm
                 patient={patient}
                 isSaving={isSavingPatient}
                 error={patientSaveError}
-                onCancel={() => setActiveTab("prontuario")}
+                onCancel={() => setActiveTab("jornada")}
                 onSave={savePatient}
               />
             )}

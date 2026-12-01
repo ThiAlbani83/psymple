@@ -10,6 +10,40 @@ import { PatientPackage } from "../models/PatientPackage.js";
 
 const router = Router();
 
+const brazilDateFormatter = new Intl.DateTimeFormat("pt-BR", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  timeZone: "America/Sao_Paulo",
+});
+const brazilCurrencyFormatter = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+});
+
+function dateInBrazil() {
+  const parts = brazilDateFormatter.formatToParts(new Date());
+  const year = parts.find((part) => part.type === "year").value;
+  const month = parts.find((part) => part.type === "month").value;
+  const day = parts.find((part) => part.type === "day").value;
+  return `${year}-${month}-${day}`;
+}
+
+function addDays(dateValue, days) {
+  const date = new Date(`${dateValue}T12:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+function formatDate(dateValue) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateValue))) {
+    return String(dateValue || "");
+  }
+
+  const [year, month, day] = dateValue.split("-");
+  return `${day}/${month}/${year}`;
+}
+
 router.get("/me", requireApiAuth, (request, response) => {
   const { userId } = getAuth(request);
   response.json({ userId });
@@ -27,10 +61,8 @@ router.get("/account", requireApiAuth, async (request, response, next) => {
 router.get("/dashboard/alerts", requireApiAuth, async (request, response, next) => {
   try {
     const { userId } = getAuth(request);
-    const today = new Date().toISOString().slice(0, 10);
-    const future = new Date();
-    future.setDate(future.getDate() + 7);
-    const futureDate = future.toISOString().slice(0, 10);
+    const today = dateInBrazil();
+    const futureDate = addDays(today, 7);
     const [appointments, patients, sessions, entries, packages] =
       await Promise.all([
         Appointment.find({
@@ -63,7 +95,7 @@ router.get("/dashboard/alerts", requireApiAuth, async (request, response, next) 
           id: `confirmed-${appointment.id}`,
           type: "success",
           title: "Consulta confirmada",
-          message: `${name} confirmou a sessão de ${appointment.date} às ${appointment.time}.`,
+          message: `${name} confirmou o atendimento de ${formatDate(appointment.date)} às ${appointment.time}.`,
           path: "/calendario",
         });
       }
@@ -76,7 +108,7 @@ router.get("/dashboard/alerts", requireApiAuth, async (request, response, next) 
           id: `pending-${appointment.id}`,
           type: "warning",
           title: "Aguardando confirmação",
-          message: `${name} ainda não confirmou ${appointment.date} às ${appointment.time}.`,
+          message: `${name} ainda não confirmou o atendimento de ${formatDate(appointment.date)} às ${appointment.time}.`,
           path: "/calendario",
         });
       }
@@ -88,7 +120,7 @@ router.get("/dashboard/alerts", requireApiAuth, async (request, response, next) 
           id: `reschedule-${appointment.id}`,
           type: "warning",
           title: "Reagendamento solicitado",
-          message: `${name} pediu para reagendar a sessão de ${appointment.date}.`,
+          message: `${name} solicitou o reagendamento do atendimento de ${formatDate(appointment.date)} às ${appointment.time}.`,
           path: "/calendario",
         });
       }
@@ -100,8 +132,8 @@ router.get("/dashboard/alerts", requireApiAuth, async (request, response, next) 
           id: `record-${appointment.id}`,
           type: "info",
           title: "Registro clínico pendente",
-          message: `A sessão de ${name} em ${appointment.date} está sem registro vinculado.`,
-          path: `/pacientes/${appointment.patientId}`,
+          message: `O atendimento de ${name} realizado em ${formatDate(appointment.date)} está sem registro clínico vinculado.`,
+          path: `/pacientes/${appointment.patientId}?aba=prontuario`,
         });
       }
     }
@@ -111,7 +143,7 @@ router.get("/dashboard/alerts", requireApiAuth, async (request, response, next) 
         id: `payment-${entry.id}`,
         type: "warning",
         title: "Pagamento pendente",
-        message: `${patientNames.get(entry.patientId.toString()) || "Paciente"} · R$ ${entry.amount.toFixed(2)}`,
+        message: `${patientNames.get(entry.patientId.toString()) || "Paciente"} · ${brazilCurrencyFormatter.format(entry.amount)}, com vencimento em ${formatDate(entry.dueDate)}.`,
         path: "/financeiro",
       });
     }
@@ -122,7 +154,7 @@ router.get("/dashboard/alerts", requireApiAuth, async (request, response, next) 
           id: `package-${item.id}`,
           type: "info",
           title: "Pacote próximo do fim",
-          message: `${item.name} de ${patientNames.get(item.patientId.toString()) || "paciente"} possui ${remaining} sessão${remaining === 1 ? "" : "ões"} restante${remaining === 1 ? "" : "s"}.`,
+          message: `O pacote ${item.name} de ${patientNames.get(item.patientId.toString()) || "paciente"} tem ${remaining} ${remaining === 1 ? "sessão restante" : "sessões restantes"}.`,
           path: "/financeiro",
         });
       }
