@@ -1,14 +1,34 @@
 import { Link } from "react-router-dom";
 import { useAuth } from "@clerk/react";
 import { useState } from "react";
-import { FaBoxArchive, FaArrowLeft, FaCalendarDays, FaRotate } from "react-icons/fa6";
+import {
+  FaBoxArchive,
+  FaArrowLeft,
+  FaCalendarDays,
+  FaPrint,
+  FaRotate,
+} from "react-icons/fa6";
 import { apiRequest } from "../../lib/api";
+import { printPatientRecord } from "../../utils/printPatientRecord";
 
 export default function PatientHeader({ patient, onStatusChange }) {
   const { getToken } = useAuth();
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
   const [error, setError] = useState("");
   const isArchived = patient.status === "Inativo";
+
+  const printRecord = async () => {
+    setIsPrinting(true);
+    setError("");
+    try {
+      await printPatientRecord(patient, getToken);
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setIsPrinting(false);
+    }
+  };
 
   const toggleArchive = async () => {
     const shouldReactivate = isArchived;
@@ -62,6 +82,15 @@ export default function PatientHeader({ patient, onStatusChange }) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={printRecord}
+            disabled={isPrinting}
+            className="flex h-11 items-center gap-2 rounded-xl border border-[#eee7ef] bg-white px-4 text-sm font-semibold text-[#765b78] transition hover:bg-[#faf7fb] disabled:opacity-60"
+          >
+            <FaPrint aria-hidden="true" className="text-xs" />
+            {isPrinting ? "Preparando..." : "Imprimir prontuário"}
+          </button>
           {!isArchived && (
             <Link
               to={`/calendario?novo=1&paciente=${patient.id}`}
