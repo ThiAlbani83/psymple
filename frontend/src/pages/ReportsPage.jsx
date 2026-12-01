@@ -720,7 +720,7 @@ export default function ReportsPage() {
                 </p>
               )}
               <p className="mt-2 text-[10px] text-[#999]">
-                Gerado pelo Psych em {new Date(report.generatedAt || report.issuedAt).toLocaleString("pt-BR")}.
+                Gerado pelo Psymple em {new Date(report.generatedAt || report.issuedAt).toLocaleString("pt-BR")}.
               </p>
             </div>
           </section>

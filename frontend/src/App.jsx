@@ -16,6 +16,9 @@ import FinancePage from "./pages/FinancePage";
 import { useState } from "react";
 import AlertCenter from "./components/AlertCenter";
 import ReportsPage from "./pages/ReportsPage";
+import TermsPage from "./pages/TermsPage";
+import PrivacyPage from "./pages/PrivacyPage";
+import ConsentPage from "./pages/ConsentPage";
 
 function AppLayout() {
   const { account } = useOutletContext();
@@ -41,6 +44,9 @@ function App() {
     <Routes>
       <Route path="/entrar/*" element={<AuthPage mode="sign-in" />} />
       <Route path="/cadastro/*" element={<AuthPage mode="sign-up" />} />
+      <Route path="/termos-de-uso" element={<TermsPage />} />
+      <Route path="/politica-de-privacidade" element={<PrivacyPage />} />
+      <Route path="/aceite-legal" element={<ConsentPage />} />
       <Route path="/assinatura" element={<SubscriptionPage />} />
       <Route
         path="/agendamento/:token"

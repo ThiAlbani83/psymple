@@ -1,7 +1,10 @@
 import { Router } from "express";
 import { getAuth } from "@clerk/express";
 import { requireApiAuth } from "../middleware/requireApiAuth.js";
-import { getAccountState } from "../services/accountService.js";
+import {
+  acceptLegalTerms,
+  getAccountState,
+} from "../services/accountService.js";
 import { Appointment } from "../models/Appointment.js";
 import { Patient } from "../models/Patient.js";
 import { Session } from "../models/Session.js";
@@ -54,6 +57,24 @@ router.get("/account", requireApiAuth, async (request, response, next) => {
     const { userId } = getAuth(request);
     response.json(await getAccountState(userId));
   } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/account/accept-legal", requireApiAuth, async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    await acceptLegalTerms(userId, {
+      acceptedTerms: request.body.acceptedTerms === true,
+      acceptedPrivacy: request.body.acceptedPrivacy === true,
+      marketingConsent: request.body.marketingConsent === true,
+      source: "trial-start",
+    });
+    response.json(await getAccountState(userId));
+  } catch (error) {
+    if (error instanceof Error && /documentos obrigatórios/.test(error.message)) {
+      return response.status(400).json({ error: error.message });
+    }
     next(error);
   }
 });

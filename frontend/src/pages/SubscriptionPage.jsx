@@ -77,11 +77,15 @@ export default function SubscriptionPage() {
     );
   }
 
+  if (account?.requiresLegalAcceptance) {
+    return <Navigate to="/aceite-legal" replace />;
+  }
+
   return (
     <main className="min-h-screen bg-[#faf8fb]">
       <header className="border-b border-[#eee7ef] bg-white">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
-          <img src={logo} alt="Psych" className="h-12 w-48 object-cover" />
+          <img src={logo} alt="Psymple" className="h-12 w-48 object-cover" />
           {account?.hasAccess && (
             <Link
               to="/"
@@ -114,7 +118,7 @@ export default function SubscriptionPage() {
 
         {account?.planStatus === "active" && (
           <div className="mx-auto mt-7 max-w-xl rounded-2xl border border-[#dceadd] bg-[#f1f8f2] px-5 py-4 text-center text-sm text-[#52745a]">
-            Sua assinatura está ativa. Obrigado por fazer parte do Psych.
+            Sua assinatura está ativa. Obrigado por fazer parte do Psymple.
           </div>
         )}
 
@@ -254,6 +258,24 @@ export default function SubscriptionPage() {
             </section>
           </aside>
         </section>
+
+        <p className="mt-7 text-center text-xs text-[#99899a]">
+          Ao contratar, consulte os{" "}
+          <Link
+            to="/termos-de-uso"
+            className="font-semibold text-[#765b78] underline underline-offset-2"
+          >
+            Termos de Uso
+          </Link>{" "}
+          e a{" "}
+          <Link
+            to="/politica-de-privacidade"
+            className="font-semibold text-[#765b78] underline underline-offset-2"
+          >
+            Política de Privacidade
+          </Link>
+          .
+        </p>
 
         <div className="mt-8 flex justify-center gap-5 text-sm font-semibold text-[#765b78]">
           <button type="button" onClick={reload}>

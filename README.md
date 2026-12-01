@@ -1,4 +1,4 @@
-# Psych
+# Psymple
 
 Aplicação de gestão para consultórios psicológicos organizada em um monorepo:
 
@@ -28,9 +28,20 @@ npm run dev:backend
 
 ## Trial e assinatura
 
-No primeiro acesso autenticado, o backend cria a conta de assinatura do usuário
-com sete dias de avaliação. Esse registro é imutável quanto à data inicial,
-portanto novos acessos ou recargas não reiniciam o período.
+No primeiro acesso autenticado, o backend cria uma conta aguardando a adesão
+legal. O período de sete dias somente começa após o usuário registrar
+separadamente o aceite dos **Termos de Uso** e da **Política de Privacidade**.
+O registro conserva as versões aceitas, data e hora, origem da adesão e a
+escolha opcional sobre comunicações de marketing.
+
+A data inicial do trial é imutável, portanto novos acessos ou recargas não
+reiniciam o período. Contas antigas mantêm a data original quando realizarem o
+novo aceite legal.
+
+Os documentos públicos ficam disponíveis em `/termos-de-uso` e
+`/politica-de-privacidade`. Os textos são modelos operacionais iniciais e devem
+ser revisados pela assessoria jurídica antes da operação comercial, incluindo
+a identificação da empresa, fornecedores, contatos e encarregado.
 
 `GET /api/account` permanece acessível durante o bloqueio para informar o estado
 do plano. As APIs de pacientes, agenda, prontuário e sessões retornam `402`

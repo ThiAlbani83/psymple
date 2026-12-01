@@ -21,8 +21,18 @@ export async function apiRequest(path, getToken, options = {}) {
   const data = await response.json().catch(() => null);
 
   if (!response.ok) {
-    if (response.status === 402 && window.location.pathname !== "/assinatura") {
-      window.location.assign("/assinatura");
+    if (response.status === 402) {
+      if (
+        data?.code === "LEGAL_ACCEPTANCE_REQUIRED" &&
+        window.location.pathname !== "/aceite-legal"
+      ) {
+        window.location.assign("/aceite-legal");
+      } else if (
+        data?.code !== "LEGAL_ACCEPTANCE_REQUIRED" &&
+        window.location.pathname !== "/assinatura"
+      ) {
+        window.location.assign("/assinatura");
+      }
     }
 
     throw new Error(data?.error || "Não foi possível concluir a solicitação.");

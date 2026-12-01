@@ -8,8 +8,12 @@ export async function requireEntitlement(request, response, next) {
 
     if (!accountState.hasAccess) {
       return response.status(402).json({
-        error: "Seu período de avaliação terminou.",
-        code: "SUBSCRIPTION_REQUIRED",
+        error: accountState.requiresLegalAcceptance
+          ? "Aceite os documentos legais para iniciar o período gratuito."
+          : "Seu período de avaliação terminou.",
+        code: accountState.requiresLegalAcceptance
+          ? "LEGAL_ACCEPTANCE_REQUIRED"
+          : "SUBSCRIPTION_REQUIRED",
         account: accountState,
       });
     }

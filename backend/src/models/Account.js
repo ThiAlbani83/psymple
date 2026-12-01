@@ -1,5 +1,16 @@
 import mongoose from "mongoose";
 
+const legalAcceptanceSchema = new mongoose.Schema(
+  {
+    termsVersion: { type: String, required: true },
+    privacyVersion: { type: String, required: true },
+    marketingConsent: { type: Boolean, required: true, default: false },
+    acceptedAt: { type: Date, required: true, default: Date.now },
+    source: { type: String, required: true, trim: true },
+  },
+  { _id: false },
+);
+
 const accountSchema = new mongoose.Schema(
   {
     ownerId: {
@@ -8,8 +19,8 @@ const accountSchema = new mongoose.Schema(
       unique: true,
       index: true,
     },
-    trialStartedAt: { type: Date, required: true },
-    trialEndsAt: { type: Date, required: true },
+    trialStartedAt: { type: Date, default: null },
+    trialEndsAt: { type: Date, default: null },
     subscriptionStatus: {
       type: String,
       enum: ["trialing", "active", "past_due", "canceled"],
@@ -22,6 +33,7 @@ const accountSchema = new mongoose.Schema(
     professionalRegistration: { type: String, trim: true, default: "" },
     professionalDocument: { type: String, trim: true, default: "" },
     professionalAddress: { type: String, trim: true, default: "" },
+    legalAcceptances: { type: [legalAcceptanceSchema], default: [] },
   },
   { timestamps: true },
 );

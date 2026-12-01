@@ -697,7 +697,7 @@ function Dashboard() {
         </section>
 
         <footer className="mt-7 flex flex-wrap items-center justify-between gap-2 border-t border-[#eee7ef] py-5 text-xs text-[#a092a2]">
-          <p>Psych · Gestão com cuidado</p>
+          <p>Psymple · Gestão com cuidado</p>
           <p>Dados do consultório</p>
         </footer>
       </div>

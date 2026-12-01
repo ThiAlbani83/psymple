@@ -1,4 +1,4 @@
-# Psych
+# Psymple
 
 Aplicação React para gestão de consultório psicológico.
 

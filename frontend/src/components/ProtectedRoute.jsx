@@ -41,6 +41,9 @@ export default function ProtectedRoute() {
   }
 
   if (!account?.hasAccess) {
+    if (account?.requiresLegalAcceptance) {
+      return <Navigate to="/aceite-legal" replace />;
+    }
     return <Navigate to="/assinatura" replace />;
   }
 

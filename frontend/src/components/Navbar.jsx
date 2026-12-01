@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import { UserButton } from "@clerk/react";
 import Menu from "./Menu";
-import { FaBell, FaChevronLeft, FaChevronRight } from "react-icons/fa6";
+import {
+  FaBell,
+  FaChevronLeft,
+  FaChevronRight,
+  FaFileContract,
+  FaShieldHalved,
+} from "react-icons/fa6";
 import { Link } from "react-router-dom";
 import logo from "../assets/logo.png";
 
@@ -50,7 +56,7 @@ const Navbar = ({ account, onOpenAlerts }) => {
         ) : (
           <img
             src={logo}
-            alt="Psych"
+            alt="Psymple"
             className="h-12 w-52 object-cover"
           />
         )}
@@ -136,14 +142,14 @@ const Navbar = ({ account, onOpenAlerts }) => {
                 <p className="mt-1.5 text-[11px] text-[#958896]">
                   {account.daysRemaining <= 2
                     ? "Restam poucas horas de avaliação."
-                    : "Restantes para conhecer o Psych."}
+                    : "Restantes para conhecer o Psymple."}
                 </p>
               </>
             )}
           </Link>
         )}
         <div
-          className={`mb-3 flex min-h-12 items-center rounded-xl bg-[#fbf7fc] ${
+          className={`flex min-h-12 items-center rounded-xl bg-[#fbf7fc] ${
             isCollapsed ? "justify-center" : "px-3"
           }`}
         >
@@ -157,6 +163,45 @@ const Navbar = ({ account, onOpenAlerts }) => {
             }}
           />
         </div>
+        {isCollapsed ? (
+          <div className="mt-2 flex justify-center gap-1">
+            <Link
+              to="/termos-de-uso"
+              title="Termos de Uso"
+              aria-label="Termos de Uso"
+              className="flex size-8 items-center justify-center rounded-lg text-[#a092a2] transition hover:bg-[#faf7fb] hover:text-[#765b78]"
+            >
+              <FaFileContract aria-hidden="true" className="text-xs" />
+            </Link>
+            <Link
+              to="/politica-de-privacidade"
+              title="Política de Privacidade"
+              aria-label="Política de Privacidade"
+              className="flex size-8 items-center justify-center rounded-lg text-[#a092a2] transition hover:bg-[#faf7fb] hover:text-[#765b78]"
+            >
+              <FaShieldHalved aria-hidden="true" className="text-xs" />
+            </Link>
+          </div>
+        ) : (
+          <nav
+            aria-label="Documentos legais"
+            className="mt-3 flex items-center justify-center gap-2 text-[10px] font-medium text-[#a092a2]"
+          >
+            <Link
+              to="/termos-de-uso"
+              className="transition hover:text-[#765b78] hover:underline hover:underline-offset-2"
+            >
+              Termos de Uso
+            </Link>
+            <span aria-hidden="true">·</span>
+            <Link
+              to="/politica-de-privacidade"
+              className="transition hover:text-[#765b78] hover:underline hover:underline-offset-2"
+            >
+              Privacidade
+            </Link>
+          </nav>
+        )}
       </div>
     </aside>
   );

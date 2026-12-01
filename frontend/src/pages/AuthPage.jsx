@@ -41,7 +41,7 @@ export default function AuthPage({ mode }) {
         <div className="absolute -left-24 -top-20 size-80 rounded-full bg-[#e9d9eb] blur-3xl" />
         <div className="absolute -bottom-24 -right-24 size-96 rounded-full bg-[#dfecdf] blur-3xl" />
         <div className="relative z-10 flex w-full flex-col justify-between p-12 xl:p-16">
-          <img src={logo} alt="Psych" className="h-14 w-52 object-cover" />
+          <img src={logo} alt="Psymple" className="h-14 w-52 object-cover" />
           <div className="max-w-xl">
             <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#8c628f]">
               Gestão com cuidado
@@ -64,7 +64,7 @@ export default function AuthPage({ mode }) {
         <div className="w-full max-w-md">
           <img
             src={logo}
-            alt="Psych"
+            alt="Psymple"
             className="mb-10 h-14 w-52 object-cover lg:hidden"
           />
           <div className="mb-7">
@@ -98,6 +98,27 @@ export default function AuthPage({ mode }) {
               appearance={clerkAppearance}
             />
           )}
+          <p className="mt-6 text-center text-[11px] leading-5 text-[#99899a]">
+            Ao continuar, consulte os{" "}
+            <a
+              href="/termos-de-uso"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-[#765b78] underline underline-offset-2"
+            >
+              Termos de Uso
+            </a>{" "}
+            e a{" "}
+            <a
+              href="/politica-de-privacidade"
+              target="_blank"
+              rel="noreferrer"
+              className="font-semibold text-[#765b78] underline underline-offset-2"
+            >
+              Política de Privacidade
+            </a>
+            .
+          </p>
         </div>
       </section>
     </main>

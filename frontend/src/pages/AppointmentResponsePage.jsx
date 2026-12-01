@@ -83,7 +83,7 @@ export default function AppointmentResponsePage() {
   return (
     <main className="min-h-screen bg-[#faf8fb] px-5 py-8">
       <div className="mx-auto max-w-lg">
-        <img src={logo} alt="Psych" className="mx-auto h-12 w-48 object-cover" />
+        <img src={logo} alt="Psymple" className="mx-auto h-12 w-48 object-cover" />
         <section className="mt-8 rounded-3xl border border-[#eee7ef] bg-white p-6 text-center shadow-[0_15px_45px_rgba(74,40,64,0.08)] sm:p-9">
           {isLoading ? (
             <p className="text-sm text-[#958896]">Carregando agendamento...</p>
