@@ -107,11 +107,13 @@ router.get("/", async (request, response, next) => {
       packages,
       entries,
     );
-    const monthEntries = reconciledEntries.filter((entry) => entry.dueDate >= from && entry.dueDate < to);
+    const monthEntries = reconciledEntries
+      .filter((entry) => entry.dueDate >= from && entry.dueDate < to)
+      .sort((first, second) => second.dueDate.localeCompare(first.dueDate));
     const received = monthEntries
       .filter((entry) => entry.status === "paid")
       .reduce((total, entry) => total + entry.amount, 0);
-    const pending = reconciledEntries
+    const pending = monthEntries
       .filter((entry) => entry.status === "pending")
       .reduce((total, entry) => total + entry.amount, 0);
     const forecast = received + monthEntries
@@ -125,9 +127,7 @@ router.get("/", async (request, response, next) => {
       received,
       pending,
       forecast,
-      entries: reconciledEntries.sort((first, second) =>
-        second.dueDate.localeCompare(first.dueDate),
-      ),
+      entries: monthEntries,
       packages,
       pix: {
         key: account?.pixKey || "",

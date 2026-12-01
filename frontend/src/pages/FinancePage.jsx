@@ -8,6 +8,8 @@ import {
   FaWallet,
   FaTrash,
   FaPen,
+  FaBoxArchive,
+  FaChevronDown,
 } from "react-icons/fa6";
 import { apiRequest } from "../lib/api";
 import { usePatients } from "../hooks/usePatients";
@@ -19,6 +21,16 @@ const currency = (value) =>
   }).format(Number(value || 0));
 
 const today = () => new Date().toISOString().slice(0, 10);
+const monthLabel = (value) =>
+  new Date(`${value}-01T12:00:00`).toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+const shortDate = (value) =>
+  new Date(`${value}T12:00:00`).toLocaleDateString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+  });
 const escapeHtml = (value) =>
   String(value || "").replace(
     /[&<>"']/g,
@@ -236,6 +248,12 @@ export default function FinancePage() {
 
   const patientName = (id) =>
     patients.find((patient) => patient.id === id)?.name || "Paciente";
+  const activePackages = (data?.packages || []).filter(
+    (item) => item.status !== "completed",
+  );
+  const archivedPackages = (data?.packages || []).filter(
+    (item) => item.status === "completed",
+  );
 
   return (
     <main className="h-screen min-w-0 flex-1 overflow-y-auto">
@@ -318,7 +336,7 @@ export default function FinancePage() {
             <button
               type="submit"
               disabled={isSavingPix}
-              className="h-11 self-start rounded-xl bg-[#63816a] px-5 text-sm font-semibold text-white disabled:opacity-60 md:mt-[30px]"
+              className="h-11 self-start rounded-xl bg-[#63816a] px-5 text-sm font-semibold text-white disabled:opacity-60 md:mt-7.5"
             >
               {isSavingPix ? "Salvando..." : pixSaved ? "Salvo" : "Salvar Pix"}
             </button>
@@ -482,70 +500,88 @@ export default function FinancePage() {
           ))}
         </section>
 
-        <section className="mt-7 rounded-2xl border border-[#f0eaf1] bg-white">
-          <div className="border-b border-[#f0eaf1] px-5 py-4">
-            <h2 className="text-base font-semibold text-[#453748]">Lançamentos</h2>
+        <section className="mt-7 overflow-hidden rounded-2xl border border-[#f0eaf1] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0eaf1] bg-[#fcfafc] px-5 py-3">
+            <div className="flex items-center gap-3">
+              <h2 className="text-sm font-semibold text-[#453748]">
+                Lançamentos
+              </h2>
+              <span className="rounded-full bg-[#f0e6f2] px-2.5 py-1 text-[10px] font-semibold capitalize text-[#765b78]">
+                {monthLabel(month)}
+              </span>
+            </div>
+            <p className="text-xs text-[#958896]">
+              {data?.entries?.length || 0}{" "}
+              {(data?.entries?.length || 0) === 1 ? "lançamento" : "lançamentos"}
+            </p>
           </div>
           <div className="divide-y divide-[#f3eef3]">
             {(data?.entries || []).map((entry) => (
               <article
                 key={entry.id}
-                className="flex flex-wrap items-center gap-4 px-5 py-4"
+                className="grid items-center gap-x-3 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_100px_112px_auto] sm:px-5"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-semibold text-[#4a3c4c]">
+                  <p className="truncate text-sm font-semibold text-[#4a3c4c]">
                     {entry.description}
                   </p>
-                  <p className="mt-1 text-xs text-[#958896]">
-                    {patientName(entry.patientId)} · vencimento {entry.dueDate}
+                  <p className="mt-0.5 truncate text-[11px] text-[#958896]">
+                    {patientName(entry.patientId)} · venc. {shortDate(entry.dueDate)}
                   </p>
                 </div>
-                <p className="text-sm font-semibold text-[#453748]">
+                <p className="text-sm font-semibold tabular-nums text-[#453748] sm:text-right">
                   {currency(entry.amount)}
                 </p>
                 <select
                   value={entry.status}
                   disabled={isSaving}
                   onChange={(event) => updateEntry(entry, event.target.value)}
-                  className="h-9 rounded-lg border border-[#eee7ef] bg-white px-2 text-xs font-semibold"
+                  className={`h-8 w-full rounded-lg border px-2 text-[11px] font-semibold outline-none ${
+                    entry.status === "paid"
+                      ? "border-[#d9e8da] bg-[#f3f8f4] text-[#63816a]"
+                      : entry.status === "waived"
+                        ? "border-[#e6dfe7] bg-[#f7f4f7] text-[#837383]"
+                        : "border-[#eadccf] bg-[#fff9f2] text-[#9a744d]"
+                  }`}
                 >
                   <option value="pending">Pendente</option>
                   <option value="paid">Pago</option>
                   <option value="waived">Isento</option>
                 </select>
-                {entry.status === "paid" && (
-                  <button
-                    type="button"
-                    onClick={() => printReceipt(entry)}
-                    className="flex h-9 items-center gap-2 rounded-lg border border-[#eee7ef] px-3 text-xs font-semibold text-[#765b78]"
-                  >
-                    <FaPrint aria-hidden="true" />
-                    Recibo
-                  </button>
-                )}
-                {entry.status !== "paid" && (
-                  <button
-                    type="button"
-                    onClick={() => deleteEntry(entry)}
-                    disabled={isSaving}
-                    aria-label={`Excluir lançamento ${entry.description}`}
-                    className="flex size-9 items-center justify-center rounded-lg text-[#a38da5] transition hover:bg-[#fff3f0] hover:text-[#9a574f]"
-                  >
-                    <FaTrash aria-hidden="true" className="text-xs" />
-                  </button>
-                )}
+                <div className="flex justify-end">
+                  {entry.status === "paid" ? (
+                    <button
+                      type="button"
+                      onClick={() => printReceipt(entry)}
+                      className="flex h-8 items-center gap-1.5 rounded-lg border border-[#eee7ef] px-2.5 text-[11px] font-semibold text-[#765b78]"
+                    >
+                      <FaPrint aria-hidden="true" />
+                      <span className="hidden lg:inline">Recibo</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => deleteEntry(entry)}
+                      disabled={isSaving}
+                      aria-label={`Excluir lançamento ${entry.description}`}
+                      className="flex size-8 items-center justify-center rounded-lg text-[#a38da5] transition hover:bg-[#fff3f0] hover:text-[#9a574f]"
+                    >
+                      <FaTrash aria-hidden="true" className="text-xs" />
+                    </button>
+                  )}
+                </div>
               </article>
             ))}
             {!data?.entries?.length && (
-              <p className="px-5 py-10 text-center text-sm text-[#958896]">
-                Nenhum lançamento financeiro.
+              <p className="px-5 py-8 text-center text-sm text-[#958896]">
+                Nenhum lançamento em {monthLabel(month)}.
               </p>
             )}
           </div>
         </section>
 
         <section className="mt-7 grid gap-4 md:grid-cols-2">
-          {(data?.packages || []).map((item) => (
+          {activePackages.map((item) => (
             <article key={item.id} className="rounded-2xl border border-[#f0eaf1] bg-white p-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -558,13 +594,13 @@ export default function FinancePage() {
                 </div>
                 <span
                   className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                    item.status === "completed"
-                      ? "bg-[#f2eff2] text-[#837383]"
+                    item.status === "expired"
+                      ? "bg-[#fbf0e4] text-[#9a744d]"
                       : "bg-[#edf5ef] text-[#63816a]"
                   }`}
                 >
-                  {item.status === "completed"
-                    ? "Concluído"
+                  {item.status === "expired"
+                    ? "Expirado"
                     : `${item.sessionsTotal - item.sessionsUsed} restantes`}
                 </span>
               </div>
@@ -601,7 +637,65 @@ export default function FinancePage() {
               </div>
             </article>
           ))}
+          {!activePackages.length && (
+            <p className="rounded-2xl border border-dashed border-[#e6d9e8] px-5 py-8 text-center text-sm text-[#958896] md:col-span-2">
+              Nenhum pacote ativo.
+            </p>
+          )}
         </section>
+
+        {!!archivedPackages.length && (
+          <details className="group mt-5 rounded-2xl border border-[#e6e0e7] bg-[#f9f7f9]">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4">
+              <span className="flex items-center gap-2 text-sm font-semibold text-[#665866]">
+                <FaBoxArchive aria-hidden="true" className="text-[#958896]" />
+                Pacotes arquivados
+                <span className="rounded-full bg-white px-2 py-0.5 text-[10px]">
+                  {archivedPackages.length}
+                </span>
+              </span>
+              <FaChevronDown
+                aria-hidden="true"
+                className="text-xs text-[#958896] transition group-open:rotate-180"
+              />
+            </summary>
+            <div className="grid gap-3 border-t border-[#e8e2e8] p-4 md:grid-cols-2">
+              {archivedPackages.map((item) => (
+                <article
+                  key={item.id}
+                  className="rounded-xl border border-[#e8e2e8] bg-white px-4 py-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#665866]">
+                        {item.name}
+                      </p>
+                      <p className="mt-1 text-xs text-[#958896]">
+                        {patientName(item.patientId)} · {item.sessionsUsed}/
+                        {item.sessionsTotal} sessões
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-[#f2eff2] px-2.5 py-1 text-[10px] font-semibold text-[#837383]">
+                      Concluído
+                    </span>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-3 text-xs text-[#877b89]">
+                    <span>
+                      {currency(item.paidAmount)} de {currency(item.totalAmount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => editPackage(item)}
+                      className="font-semibold text-[#765b78]"
+                    >
+                      Ver e editar
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </details>
+        )}
       </div>
     </main>
   );
