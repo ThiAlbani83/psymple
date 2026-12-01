@@ -150,31 +150,6 @@ router.patch("/settings", async (request, response, next) => {
       return response.status(400).json({
         error: "A chave Pix ou o nome informado é muito longo.",
       });
-
-      router.patch("/professional-profile", async (request, response, next) => {
-        try {
-          const { userId } = getAuth(request);
-          const account = await getOrCreateAccount(userId);
-          account.professionalName = String(request.body.name || "").trim();
-          account.professionalRegistration = String(
-            request.body.registration || "",
-          ).trim();
-          account.professionalDocument = String(request.body.document || "").trim();
-          account.professionalAddress = String(request.body.address || "").trim();
-          await account.save();
-          response.json({
-            name: account.professionalName,
-            registration: account.professionalRegistration,
-            document: account.professionalDocument,
-            address: account.professionalAddress,
-          });
-        } catch (error) {
-          if (error instanceof mongoose.Error.ValidationError) {
-            return response.status(400).json({ error: "Dados profissionais inválidos." });
-          }
-          next(error);
-        }
-      });
     }
     const account = await getOrCreateAccount(userId);
     account.pixKey = pixKey;
@@ -185,6 +160,35 @@ router.patch("/settings", async (request, response, next) => {
       recipientName: account.pixRecipientName,
     });
   } catch (error) {
+    next(error);
+  }
+});
+
+router.patch("/professional-profile", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const account = await getOrCreateAccount(userId);
+    account.professionalName = String(request.body.name || "").trim();
+    account.professionalRegistration = String(
+      request.body.registration || "",
+    ).trim();
+    account.professionalDocument = String(
+      request.body.document || "",
+    ).trim();
+    account.professionalAddress = String(request.body.address || "").trim();
+    await account.save();
+    response.json({
+      name: account.professionalName,
+      registration: account.professionalRegistration,
+      document: account.professionalDocument,
+      address: account.professionalAddress,
+    });
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return response
+        .status(400)
+        .json({ error: "Dados profissionais inválidos." });
+    }
     next(error);
   }
 });

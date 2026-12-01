@@ -120,6 +120,10 @@ A aba **Prontuário** do paciente reúne o histórico e a edição dos registros
 sessão. A agenda também permite iniciar um atendimento, registrar a sessão em
 tempo real e acompanhar um cronômetro de 50 minutos.
 
+O perfil do paciente também conta com **Anexos** para documentos de até 2 MB e
+**Documentos** para emissão e impressão de laudos psicológicos, atestados,
+declarações e encaminhamentos.
+
 ## Plano terapêutico mensurável
 
 A jornada clínica acompanha objetivos terapêuticos com linha de base, indicador,

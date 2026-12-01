@@ -9,6 +9,8 @@ import PatientSidebar from "../components/patients/PatientSidebar";
 import EditPatientForm from "../components/patients/EditPatientForm";
 import ClinicalJourney from "../components/patients/ClinicalJourney";
 import Anamnesis from "../components/patients/Anamnesis";
+import PatientAttachments from "../components/patients/PatientAttachments";
+import ClinicalDocuments from "../components/patients/ClinicalDocuments";
 
 function PatientDetailsPage() {
   const { patientId } = useParams();
@@ -110,11 +112,13 @@ function PatientDetailsPage() {
 
         <section className="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.65fr)]">
           <article className="overflow-hidden rounded-2xl border border-[#f0eaf1] bg-white shadow-[0_3px_14px_rgba(74,40,64,0.03)]">
-            <div className="flex gap-1 border-b border-[#f0eaf1] px-4 pt-3 sm:px-6">
+            <div className="flex gap-1 overflow-x-auto border-b border-[#f0eaf1] px-4 pt-3 sm:px-6">
               {[
                 ["jornada", "Jornada clínica"],
                 ["prontuario", "Prontuário"],
                 ["anamnese", "Anamnese"],
+                ["anexos", "Anexos"],
+                ["documentos", "Documentos"],
                 ["dados", "Dados cadastrais"],
               ].map(([id, label]) => (
                 <button
@@ -138,6 +142,10 @@ function PatientDetailsPage() {
               <SessionList {...sessionState} />
             ) : activeTab === "anamnese" ? (
               <Anamnesis patientId={patientId} />
+            ) : activeTab === "anexos" ? (
+              <PatientAttachments patientId={patientId} />
+            ) : activeTab === "documentos" ? (
+              <ClinicalDocuments patient={patient} patientId={patientId} />
             ) : (
               <EditPatientForm
                 patient={patient}

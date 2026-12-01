@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import { usePatients } from "../hooks/usePatients";
 import { useAppointments } from "../hooks/useAppointments";
 import { apiRequest } from "../lib/api";
+import AttendancePanel from "../components/appointments/AttendancePanel";
+import { primeAttendanceAlarm } from "../lib/attendanceAlarm";
 import {
   FaArrowRight,
   FaArrowTrendUp,
@@ -14,9 +16,25 @@ import {
   FaClock,
   FaEllipsis,
   FaPlus,
+  FaPlay,
   FaUserGroup,
   FaWallet,
+  FaXmark,
 } from "react-icons/fa6";
+
+const ACTIVE_ATTENDANCE_KEY = "psych.activeAttendance";
+
+function loadActiveAttendanceId() {
+  try {
+    return (
+      JSON.parse(localStorage.getItem(ACTIVE_ATTENDANCE_KEY) || "null")
+        ?.appointmentId || ""
+    );
+  } catch {
+    localStorage.removeItem(ACTIVE_ATTENDANCE_KEY);
+    return "";
+  }
+}
 
 function StatCard({
   icon: Icon,
@@ -94,8 +112,21 @@ function Dashboard() {
   const { user } = useUser();
   const { getToken } = useAuth();
   const { patients, error: patientsError } = usePatients();
-  const { appointments, error: appointmentsError } = useAppointments();
+  const {
+    appointments,
+    isSaving: isSavingAppointment,
+    error: appointmentsError,
+    updateAppointmentStatus,
+  } = useAppointments();
   const [finance, setFinance] = useState(null);
+  const [activeAttendanceId, setActiveAttendanceId] = useState(
+    loadActiveAttendanceId,
+  );
+  const [isSavingAttendance, setIsSavingAttendance] = useState(false);
+  const [attendanceError, setAttendanceError] = useState("");
+  const activeAttendance = appointments.find(
+    (appointment) => appointment.id === activeAttendanceId,
+  );
   useEffect(() => {
     let isActive = true;
     apiRequest("/finance", getToken)
@@ -245,6 +276,63 @@ function Dashboard() {
     day: "numeric",
     month: "long",
   });
+  const startAttendance = (appointment) => {
+    primeAttendanceAlarm();
+    localStorage.setItem(
+      ACTIVE_ATTENDANCE_KEY,
+      JSON.stringify({ appointmentId: appointment.id }),
+    );
+    setAttendanceError("");
+    setActiveAttendanceId(appointment.id);
+  };
+  const cancelAppointment = async (appointment) => {
+    if (
+      !window.confirm(
+        `Cancelar o atendimento de ${appointment.name} às ${appointment.time}?`,
+      )
+    ) {
+      return;
+    }
+    await updateAppointmentStatus(appointment.id, "Cancelado");
+  };
+  const cancelActiveAttendance = () => {
+    localStorage.removeItem(ACTIVE_ATTENDANCE_KEY);
+    setAttendanceError("");
+    setActiveAttendanceId("");
+  };
+  const finishAttendance = async (draft) => {
+    if (!activeAttendance) return false;
+    setIsSavingAttendance(true);
+    setAttendanceError("");
+
+    try {
+      const completed = await updateAppointmentStatus(
+        activeAttendance.id,
+        "Realizado",
+      );
+      if (!completed?.sessionId) {
+        setAttendanceError(
+          "Não foi possível preparar o prontuário deste atendimento.",
+        );
+        return false;
+      }
+      await apiRequest(
+        `/patients/${activeAttendance.patientId}/sessions/${completed.sessionId}`,
+        getToken,
+        {
+          method: "PATCH",
+          body: JSON.stringify(draft),
+        },
+      );
+      cancelActiveAttendance();
+      return true;
+    } catch (requestError) {
+      setAttendanceError(requestError.message);
+      return false;
+    } finally {
+      setIsSavingAttendance(false);
+    }
+  };
 
   return (
     <main className="h-screen min-w-0 flex-1 overflow-y-auto">
@@ -459,7 +547,7 @@ function Dashboard() {
               )}
               {dashboardAppointments.map((appointment, index) => (
                 <div
-                  className="flex items-center gap-3 py-4 first:pt-1 last:pb-1 sm:gap-4"
+                  className="flex flex-wrap items-center gap-3 py-4 first:pt-1 last:pb-1 sm:gap-4"
                   key={appointment.id}
                 >
                   <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-[#655467]">
@@ -492,6 +580,31 @@ function Dashboard() {
                       Próximo
                     </span>
                   )}
+                  <div className="flex w-full justify-end gap-2 sm:w-auto">
+                    <button
+                      type="button"
+                      onClick={() => startAttendance(appointment)}
+                      disabled={isSavingAppointment || Boolean(activeAttendance)}
+                      className={`flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                        index === 0
+                          ? "bg-[#684d6c] text-white hover:bg-[#583e5c]"
+                          : "border border-[#ddd0df] bg-[#f9f5fa] text-[#684d6c] hover:bg-[#f4eaf5]"
+                      }`}
+                    >
+                      <FaPlay aria-hidden="true" className="text-[10px]" />
+                      {index === 0 ? "Iniciar próximo" : "Iniciar"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => cancelAppointment(appointment)}
+                      disabled={isSavingAppointment || Boolean(activeAttendance)}
+                      aria-label={`Cancelar atendimento de ${appointment.name}`}
+                      className="flex h-9 items-center gap-2 rounded-lg border border-[#efdccf] px-3 text-xs font-semibold text-[#9a674e] transition hover:bg-[#fff8f3] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <FaXmark aria-hidden="true" />
+                      Cancelar
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -588,6 +701,19 @@ function Dashboard() {
           <p>Dados do consultório</p>
         </footer>
       </div>
+      {activeAttendance && (
+        <AttendancePanel
+          key={activeAttendance.id}
+          appointment={activeAttendance}
+          patient={patients.find(
+            (patient) => patient.id === activeAttendance.patientId,
+          )}
+          isSaving={isSavingAttendance}
+          error={attendanceError}
+          onFinish={finishAttendance}
+          onCancel={cancelActiveAttendance}
+        />
+      )}
     </main>
   );
 }

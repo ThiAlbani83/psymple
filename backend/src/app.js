@@ -26,7 +26,7 @@ app.use(
     credentials: true,
   }),
 );
-app.use(express.json());
+app.use(express.json({ limit: "3mb" }));
 app.use(clerkMiddleware());
 
 app.get("/api/health", (_request, response) => {

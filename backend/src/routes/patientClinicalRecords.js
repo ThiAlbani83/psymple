@@ -13,6 +13,9 @@ import {
 } from "../services/clinicalAssistantService.js";
 import { Anamnesis } from "../models/Anamnesis.js";
 import { AnamnesisTemplate } from "../models/AnamnesisTemplate.js";
+import { PatientAttachment } from "../models/PatientAttachment.js";
+import { ClinicalDocument } from "../models/ClinicalDocument.js";
+import { Account } from "../models/Account.js";
 
 const router = Router({ mergeParams: true });
 
@@ -322,6 +325,195 @@ router.get("/sessions", async (request, response, next) => {
     }).sort({ date: -1, time: -1 });
 
     response.json(sessions.map(serializeSession));
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/attachments", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const attachments = await PatientAttachment.find({
+      ownerId: userId,
+      patientId: request.params.patientId,
+    }).sort({ createdAt: -1 });
+    response.json(attachments);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/attachments", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const name = String(request.body.name || "").trim();
+    const category = String(request.body.category || "Outro");
+    const mimeType = String(request.body.mimeType || "");
+    const size = Number(request.body.size || 0);
+    const data = String(request.body.data || "");
+    const dataMatch = data.match(
+      /^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/,
+    );
+    const decodedSize = dataMatch
+      ? Buffer.from(dataMatch[2], "base64").byteLength
+      : 0;
+    const allowedMimeTypes = new Set([
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "application/msword",
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "text/plain",
+    ]);
+
+    if (
+      !name ||
+      !allowedMimeTypes.has(mimeType) ||
+      !Number.isInteger(size) ||
+      size <= 0 ||
+      size > 2 * 1024 * 1024 ||
+      !dataMatch ||
+      dataMatch[1] !== mimeType ||
+      decodedSize !== size
+    ) {
+      return response.status(400).json({
+        error:
+          "Envie um PDF, imagem, documento do Word ou TXT de até 2 MB.",
+      });
+    }
+
+    const attachment = await PatientAttachment.create({
+      ownerId: userId,
+      patientId: request.params.patientId,
+      name,
+      category,
+      mimeType,
+      size,
+      data,
+      notes: String(request.body.notes || "").trim(),
+    });
+    response.status(201).json(attachment);
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return response
+        .status(400)
+        .json({ error: "Dados do anexo inválidos." });
+    }
+    next(error);
+  }
+});
+
+router.get("/attachments/:attachmentId", async (request, response, next) => {
+  try {
+    if (!mongoose.isValidObjectId(request.params.attachmentId)) {
+      return response.status(404).json({ error: "Anexo não encontrado." });
+    }
+    const { userId } = getAuth(request);
+    const attachment = await PatientAttachment.findOne({
+      _id: request.params.attachmentId,
+      ownerId: userId,
+      patientId: request.params.patientId,
+    }).select("+data");
+    if (!attachment) {
+      return response.status(404).json({ error: "Anexo não encontrado." });
+    }
+    response.json(attachment);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.delete("/attachments/:attachmentId", async (request, response, next) => {
+  try {
+    if (!mongoose.isValidObjectId(request.params.attachmentId)) {
+      return response.status(404).json({ error: "Anexo não encontrado." });
+    }
+    const { userId } = getAuth(request);
+    const deleted = await PatientAttachment.findOneAndDelete({
+      _id: request.params.attachmentId,
+      ownerId: userId,
+      patientId: request.params.patientId,
+    });
+    if (!deleted) {
+      return response.status(404).json({ error: "Anexo não encontrado." });
+    }
+    response.status(204).end();
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/documents", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const documents = await ClinicalDocument.find({
+      ownerId: userId,
+      patientId: request.params.patientId,
+    }).sort({ issuedAt: -1 });
+    response.json(documents);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/documents", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const account = await Account.findOne({ ownerId: userId });
+    const title = String(request.body.title || "").trim();
+    const content = String(request.body.content || "").trim();
+    const type = String(request.body.type || "");
+    const allowedTypes = [
+      "Laudo psicológico",
+      "Atestado",
+      "Declaração",
+      "Encaminhamento",
+    ];
+    if (!title || !content || !allowedTypes.includes(type)) {
+      return response.status(400).json({
+        error: "Preencha o tipo, o título e o conteúdo do documento.",
+      });
+    }
+
+    const document = await ClinicalDocument.create({
+      ownerId: userId,
+      patientId: request.params.patientId,
+      type,
+      title,
+      content,
+      issuedAt: request.body.issuedAt || new Date(),
+      professionalName: account?.professionalName || "",
+      professionalRegistration: account?.professionalRegistration || "",
+      professionalDocument: account?.professionalDocument || "",
+      professionalAddress: account?.professionalAddress || "",
+    });
+    response.status(201).json(document);
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return response
+        .status(400)
+        .json({ error: "Dados do documento inválidos." });
+    }
+    next(error);
+  }
+});
+
+router.delete("/documents/:documentId", async (request, response, next) => {
+  try {
+    if (!mongoose.isValidObjectId(request.params.documentId)) {
+      return response.status(404).json({ error: "Documento não encontrado." });
+    }
+    const { userId } = getAuth(request);
+    const deleted = await ClinicalDocument.findOneAndDelete({
+      _id: request.params.documentId,
+      ownerId: userId,
+      patientId: request.params.patientId,
+    });
+    if (!deleted) {
+      return response.status(404).json({ error: "Documento não encontrado." });
+    }
+    response.status(204).end();
   } catch (error) {
     next(error);
   }
