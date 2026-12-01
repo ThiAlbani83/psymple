@@ -11,7 +11,12 @@ const clinicalDocumentSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["Laudo psicológico", "Atestado", "Declaração", "Encaminhamento"],
+      enum: [
+        "Laudo psicológico",
+        "Atestado",
+        "Declaração",
+        "Encaminhamento",
+      ],
       required: true,
     },
     title: { type: String, required: true, trim: true, maxlength: 200 },

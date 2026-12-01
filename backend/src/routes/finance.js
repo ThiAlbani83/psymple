@@ -193,6 +193,21 @@ router.patch("/professional-profile", async (request, response, next) => {
   }
 });
 
+router.get("/professional-profile", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const account = await getOrCreateAccount(userId);
+    response.json({
+      name: account.professionalName,
+      registration: account.professionalRegistration,
+      document: account.professionalDocument,
+      address: account.professionalAddress,
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.delete("/entries/:entryId", async (request, response, next) => {
   try {
     const { userId } = getAuth(request);

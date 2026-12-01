@@ -51,6 +51,13 @@ O botão de checkout em `/assinatura` ainda precisa ser conectado ao provedor de
 pagamento escolhido. O webhook desse provedor deverá atualizar
 `subscriptionStatus` e `subscriptionEndsAt` no modelo `Account`.
 
+O perfil do paciente possui um fluxo de contrato terapêutico versionado.
+Contratos eletrônicos simples registram as manifestações do profissional e do
+paciente ou responsável. Contratos presenciais só são concluídos após o upload
+do PDF ou imagem efetivamente assinados. O conteúdo fica na aba **Contrato**,
+sem duplicação em Anexos ou Documentos. Esse recurso não representa assinatura
+ICP-Brasil e deve ser revisado juridicamente.
+
 Não utilize credenciais secretas do Clerk ou a connection string do MongoDB no frontend. O backend deve validar a sessão do Clerk e filtrar todos os dados pelo usuário autenticado.
 
 ## Recursos da API

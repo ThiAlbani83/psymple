@@ -11,6 +11,7 @@ import ClinicalJourney from "../components/patients/ClinicalJourney";
 import Anamnesis from "../components/patients/Anamnesis";
 import PatientAttachments from "../components/patients/PatientAttachments";
 import ClinicalDocuments from "../components/patients/ClinicalDocuments";
+import PatientContracts from "../components/patients/PatientContracts";
 
 function PatientDetailsPage() {
   const { patientId } = useParams();
@@ -119,6 +120,7 @@ function PatientDetailsPage() {
                 ["anamnese", "Anamnese"],
                 ["anexos", "Anexos"],
                 ["documentos", "Documentos"],
+                ["contratos", "Contrato"],
                 ["dados", "Dados cadastrais"],
               ].map(([id, label]) => (
                 <button
@@ -146,6 +148,8 @@ function PatientDetailsPage() {
               <PatientAttachments patientId={patientId} />
             ) : activeTab === "documentos" ? (
               <ClinicalDocuments patient={patient} patientId={patientId} />
+            ) : activeTab === "contratos" ? (
+              <PatientContracts patient={patient} patientId={patientId} />
             ) : (
               <EditPatientForm
                 patient={patient}

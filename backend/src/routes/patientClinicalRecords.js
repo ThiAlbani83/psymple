@@ -16,6 +16,7 @@ import { AnamnesisTemplate } from "../models/AnamnesisTemplate.js";
 import { PatientAttachment } from "../models/PatientAttachment.js";
 import { ClinicalDocument } from "../models/ClinicalDocument.js";
 import { Account } from "../models/Account.js";
+import { PatientContract } from "../models/PatientContract.js";
 
 const router = Router({ mergeParams: true });
 
@@ -452,6 +453,359 @@ router.get("/documents", async (request, response, next) => {
       patientId: request.params.patientId,
     }).sort({ issuedAt: -1 });
     response.json(documents);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.get("/contracts", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const contracts = await PatientContract.find({
+      ownerId: userId,
+      patientId: request.params.patientId,
+    }).sort({ createdAt: -1 });
+    response.json(contracts);
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post("/contracts", async (request, response, next) => {
+  try {
+    const { userId } = getAuth(request);
+    const account = await Account.findOne({ ownerId: userId });
+    const title = String(request.body.title || "").trim();
+    const content = String(request.body.content || "").trim();
+    const signatureMethod = String(
+      request.body.signatureMethod || "electronic",
+    );
+    if (
+      !title ||
+      !content ||
+      !["electronic", "presential"].includes(signatureMethod)
+    ) {
+      return response.status(400).json({
+        error: "Preencha o título e o conteúdo do contrato.",
+      });
+    }
+    if (!account?.professionalName || !account?.professionalRegistration) {
+      return response.status(409).json({
+        error:
+          "Cadastre o nome profissional e o CRP na identificação do profissional antes de gerar contratos.",
+      });
+    }
+
+    const previous = await PatientContract.findOne({
+      ownerId: userId,
+      patientId: request.params.patientId,
+    }).sort({ version: -1 });
+    const contract = await PatientContract.create({
+      ownerId: userId,
+      patientId: request.params.patientId,
+      title,
+      content,
+      version: (previous?.version || 0) + 1,
+      signatureMethod,
+      status:
+        signatureMethod === "presential"
+          ? "awaiting_signed_document"
+          : "pending_signatures",
+      professionalName: account?.professionalName || "",
+      professionalRegistration: account?.professionalRegistration || "",
+      patientName: request.ownedPatient.name,
+      guardianName: request.ownedPatient.legalGuardian?.name || "",
+      issuedAt: request.body.issuedAt || new Date(),
+    });
+    response.status(201).json(contract);
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return response
+        .status(400)
+        .json({ error: "Dados do contrato inválidos." });
+    }
+    next(error);
+  }
+});
+
+router.patch("/contracts/:contractId", async (request, response, next) => {
+  try {
+    if (!mongoose.isValidObjectId(request.params.contractId)) {
+      return response.status(404).json({ error: "Contrato não encontrado." });
+    }
+    const { userId } = getAuth(request);
+    const contract = await PatientContract.findOne({
+      _id: request.params.contractId,
+      ownerId: userId,
+      patientId: request.params.patientId,
+    });
+    if (!contract) {
+      return response.status(404).json({ error: "Contrato não encontrado." });
+    }
+    if (contract.status === "signed") {
+      return response.status(409).json({
+        error: "Crie uma nova versão para corrigir um contrato assinado.",
+      });
+    }
+
+    const title = String(request.body.title || "").trim();
+    const content = String(request.body.content || "").trim();
+    const signatureMethod = String(
+      request.body.signatureMethod || contract.signatureMethod,
+    );
+    if (
+      !title ||
+      !content ||
+      !["electronic", "presential"].includes(signatureMethod)
+    ) {
+      return response.status(400).json({
+        error: "Revise o título, o conteúdo e o tipo de assinatura.",
+      });
+    }
+    contract.title = title;
+    contract.content = content;
+    contract.signatureMethod = signatureMethod;
+    contract.issuedAt = request.body.issuedAt || contract.issuedAt;
+    contract.signatures = [];
+    contract.status =
+      signatureMethod === "presential"
+        ? "awaiting_signed_document"
+        : "pending_signatures";
+    contract.signedFileName = "";
+    contract.signedFileMimeType = "";
+    contract.signedFileSize = 0;
+    contract.signedFileData = "";
+    contract.signedFileUploadedAt = null;
+    await contract.save();
+    response.json(contract);
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return response
+        .status(400)
+        .json({ error: "Dados do contrato inválidos." });
+    }
+    next(error);
+  }
+});
+
+router.post("/contracts/:contractId/signatures", async (request, response, next) => {
+  try {
+    if (!mongoose.isValidObjectId(request.params.contractId)) {
+      return response.status(404).json({ error: "Contrato não encontrado." });
+    }
+    const { userId } = getAuth(request);
+    const contract = await PatientContract.findOne({
+      _id: request.params.contractId,
+      ownerId: userId,
+      patientId: request.params.patientId,
+    });
+    if (!contract) {
+      return response.status(404).json({ error: "Contrato não encontrado." });
+    }
+    if (contract.status === "signed") {
+      return response.status(409).json({
+        error: "Este contrato já está assinado pelas partes.",
+      });
+    }
+    if (contract.signatureMethod !== "electronic") {
+      return response.status(409).json({
+        error:
+          "Contratos presenciais são concluídos pelo upload do documento assinado.",
+      });
+    }
+
+    const role = String(request.body.role || "");
+    const fullName = String(request.body.fullName || "").trim();
+    const acknowledged = request.body.acknowledged === true;
+    const expectedRoles = contract.guardianName
+      ? ["professional", "guardian"]
+      : ["professional", "patient"];
+    if (
+      !expectedRoles.includes(role) ||
+      !fullName ||
+      !acknowledged ||
+      contract.signatures.some((signature) => signature.role === role)
+    ) {
+      return response.status(400).json({
+        error: "Revise a parte, o nome e a confirmação da assinatura.",
+      });
+    }
+
+    contract.signatures.push({
+      role,
+      fullName,
+      signedAt:
+        contract.signatureMethod === "presential" && request.body.signedAt
+          ? new Date(`${request.body.signedAt}T12:00:00`)
+          : new Date(),
+      method: contract.signatureMethod,
+      acknowledgment:
+        contract.signatureMethod === "electronic"
+          ? "Declara ter lido o contrato e concordado eletronicamente com esta versão."
+          : "Assinatura presencial confirmada pelo profissional responsável.",
+    });
+
+    const allSigned = expectedRoles.every((expectedRole) =>
+      contract.signatures.some((signature) => signature.role === expectedRole),
+    );
+    if (allSigned) {
+      const signatureText = contract.signatures
+        .map((signature) => {
+          const roleLabel =
+            signature.role === "professional"
+              ? "Profissional"
+              : signature.role === "guardian"
+                ? "Responsável legal"
+                : "Paciente";
+          return `${roleLabel}: ${signature.fullName}\nRegistrado em: ${signature.signedAt.toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`;
+        })
+        .join("\n\n");
+      contract.signedFileName = `${contract.title} — versão ${contract.version}.txt`;
+      contract.signedFileMimeType = "text/plain";
+      contract.signedFileSize = Buffer.byteLength(
+        `${contract.content}\n\nASSINATURAS\n\n${signatureText}`,
+      );
+      contract.signedFileUploadedAt = new Date();
+      contract.signedFileData = `data:text/plain;base64,${Buffer.from(
+        `${contract.content}\n\nASSINATURAS\n\n${signatureText}`,
+      ).toString("base64")}`;
+      contract.status = "signed";
+    }
+    await contract.save();
+    response.json(contract);
+  } catch (error) {
+    if (error instanceof mongoose.Error.ValidationError) {
+      return response
+        .status(400)
+        .json({ error: "Dados da assinatura inválidos." });
+    }
+    next(error);
+  }
+});
+
+router.post(
+  "/contracts/:contractId/signed-document",
+  async (request, response, next) => {
+    try {
+      if (!mongoose.isValidObjectId(request.params.contractId)) {
+        return response.status(404).json({ error: "Contrato não encontrado." });
+      }
+      const { userId } = getAuth(request);
+      const contract = await PatientContract.findOne({
+        _id: request.params.contractId,
+        ownerId: userId,
+        patientId: request.params.patientId,
+      });
+      if (!contract) {
+        return response.status(404).json({ error: "Contrato não encontrado." });
+      }
+      if (contract.signatureMethod !== "presential") {
+        return response.status(409).json({
+          error: "O upload de documento é destinado a contratos presenciais.",
+        });
+      }
+      if (contract.status === "signed") {
+        return response.status(409).json({
+          error: "Este contrato já possui um documento assinado.",
+        });
+      }
+
+      const name = String(request.body.name || "").trim();
+      const mimeType = String(request.body.mimeType || "");
+      const size = Number(request.body.size || 0);
+      const data = String(request.body.data || "");
+      const dataMatch = data.match(
+        /^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/,
+      );
+      const allowedTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+      const decodedSize = dataMatch
+        ? Buffer.from(dataMatch[2], "base64").byteLength
+        : 0;
+      if (
+        !name ||
+        !allowedTypes.has(mimeType) ||
+        !Number.isInteger(size) ||
+        size <= 0 ||
+        size > 2 * 1024 * 1024 ||
+        !dataMatch ||
+        dataMatch[1] !== mimeType ||
+        decodedSize !== size
+      ) {
+        return response.status(400).json({
+          error: "Envie o contrato assinado em PDF, JPG ou PNG de até 2 MB.",
+        });
+      }
+
+      contract.signedFileName = name;
+      contract.signedFileMimeType = mimeType;
+      contract.signedFileSize = size;
+      contract.signedFileData = data;
+      contract.signedFileUploadedAt = new Date();
+      contract.status = "signed";
+      await contract.save();
+      response.json(contract);
+    } catch (error) {
+      if (error instanceof mongoose.Error.ValidationError) {
+        return response
+          .status(400)
+          .json({ error: "Arquivo do contrato inválido." });
+      }
+      next(error);
+    }
+  },
+);
+
+router.get(
+  "/contracts/:contractId/signed-document",
+  async (request, response, next) => {
+    try {
+      if (!mongoose.isValidObjectId(request.params.contractId)) {
+        return response.status(404).json({ error: "Contrato não encontrado." });
+      }
+      const { userId } = getAuth(request);
+      const contract = await PatientContract.findOne({
+        _id: request.params.contractId,
+        ownerId: userId,
+        patientId: request.params.patientId,
+      }).select("+signedFileData");
+      if (!contract?.signedFileData) {
+        return response
+          .status(404)
+          .json({ error: "Documento assinado não encontrado." });
+      }
+      response.json({
+        id: contract.id,
+        name: contract.signedFileName,
+        mimeType: contract.signedFileMimeType,
+        data: contract.signedFileData,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.delete("/contracts/:contractId", async (request, response, next) => {
+  try {
+    if (!mongoose.isValidObjectId(request.params.contractId)) {
+      return response.status(404).json({ error: "Contrato não encontrado." });
+    }
+    const { userId } = getAuth(request);
+    const contract = await PatientContract.findOne({
+      _id: request.params.contractId,
+      ownerId: userId,
+      patientId: request.params.patientId,
+    });
+    if (!contract) {
+      return response.status(404).json({ error: "Contrato não encontrado." });
+    }
+    if (contract.status === "signed") {
+      return response.status(409).json({
+        error: "Contratos assinados não podem ser excluídos.",
+      });
+    }
+    await contract.deleteOne();
+    response.status(204).end();
   } catch (error) {
     next(error);
   }
