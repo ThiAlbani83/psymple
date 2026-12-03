@@ -267,7 +267,9 @@ export default function ReportsPage() {
                   <option value="">Selecione um lançamento pago</option>
                   {paidEntries.map((entry) => (
                     <option key={entry.id} value={entry.id}>
-                      {entry.description} · {money(entry.amount)}
+                      {patients.find((patient) => patient.id === entry.patientId)
+                        ?.name || "Paciente"}{" "}
+                      · {entry.description} · {money(entry.amount)}
                     </option>
                   ))}
                 </select>
