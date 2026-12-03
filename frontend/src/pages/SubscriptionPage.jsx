@@ -55,7 +55,8 @@ export default function SubscriptionPage() {
   const [exportError, setExportError] = useState("");
   const [exported, setExported] = useState(false);
   const isTrial = account?.planStatus === "trialing";
-  const trialEndDate = account?.trialEndsAt
+  const hasUnlimitedTrial = account?.isUnlimitedTrial === true;
+  const trialEndDate = account?.trialEndsAt && !hasUnlimitedTrial
     ? new Date(account.trialEndsAt).toLocaleDateString("pt-BR", {
         day: "2-digit",
         month: "long",
@@ -145,7 +146,9 @@ export default function SubscriptionPage() {
               : "Continue usando o seu consultório digital"}
           </h1>
           <p className="mt-4 text-sm leading-6 text-[#877b89] sm:text-base">
-            {isTrial
+            {hasUnlimitedTrial
+              ? "Sua conta possui acesso de avaliação sem prazo de expiração."
+              : isTrial
               ? `Você está no período gratuito. Restam ${account.daysRemaining} dia${account.daysRemaining === 1 ? "" : "s"} para escolher o plano, sem perder nenhum dado.`
               : "Ative sua assinatura para voltar a acessar pacientes, agenda, sessões e prontuários."}
           </p>
@@ -260,7 +263,9 @@ export default function SubscriptionPage() {
               <div className="mt-5 border-t border-[#f3eef3] pt-4">
                 <p className="text-xs text-[#958896]">Situação</p>
                 <p className="mt-1 text-sm font-semibold text-[#665866]">
-                  {isTrial
+                  {hasUnlimitedTrial
+                    ? "Avaliação sem prazo"
+                    : isTrial
                     ? `${account.daysRemaining} dia${
                         account.daysRemaining === 1 ? "" : "s"
                       } de avaliação`

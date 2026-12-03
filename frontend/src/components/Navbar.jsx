@@ -12,6 +12,7 @@ import { Link } from "react-router-dom";
 import logo from "../assets/logo.png";
 
 const Navbar = ({ account, onOpenAlerts }) => {
+  const hasUnlimitedTrial = account?.isUnlimitedTrial === true;
   const [isCollapsed, setIsCollapsed] = useState(() =>
     window.matchMedia("(max-width: 767px)").matches,
   );
@@ -105,9 +106,13 @@ const Navbar = ({ account, onOpenAlerts }) => {
         {account?.planStatus === "trialing" && (
           <Link
             to="/assinatura"
-            title={`${account.daysRemaining} dias restantes no período de avaliação`}
+            title={
+              hasUnlimitedTrial
+                ? "Acesso de avaliação sem prazo"
+                : `${account.daysRemaining} dias restantes no período de avaliação`
+            }
             className={`mb-3 block rounded-xl border ${
-              account.daysRemaining <= 2
+              !hasUnlimitedTrial && account.daysRemaining <= 2
                 ? "border-[#f0d8c2] bg-[#fff5eb]"
                 : "border-[#e6d9e8] bg-[#faf5fb]"
             } ${isCollapsed ? "px-2 py-3 text-center" : "px-3 py-3"}`}
@@ -115,12 +120,12 @@ const Navbar = ({ account, onOpenAlerts }) => {
             {isCollapsed ? (
               <span
                 className={`text-sm font-bold ${
-                  account.daysRemaining <= 2
+                  !hasUnlimitedTrial && account.daysRemaining <= 2
                     ? "text-[#9a642f]"
                     : "text-[#765b78]"
                 }`}
               >
-                {account.daysRemaining}d
+                {hasUnlimitedTrial ? "∞" : `${account.daysRemaining}d`}
               </span>
             ) : (
               <>
@@ -130,17 +135,22 @@ const Navbar = ({ account, onOpenAlerts }) => {
                   </span>
                   <span
                     className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      account.daysRemaining <= 2
+                      !hasUnlimitedTrial && account.daysRemaining <= 2
                         ? "bg-[#f8dfc5] text-[#8a572a]"
                         : "bg-[#eadfea] text-[#765b78]"
                     }`}
                   >
-                    {account.daysRemaining} dia
-                    {account.daysRemaining === 1 ? "" : "s"}
+                    {hasUnlimitedTrial
+                      ? "Sem prazo"
+                      : `${account.daysRemaining} dia${
+                          account.daysRemaining === 1 ? "" : "s"
+                        }`}
                   </span>
                 </div>
                 <p className="mt-1.5 text-[11px] text-[#958896]">
-                  {account.daysRemaining <= 2
+                  {hasUnlimitedTrial
+                    ? "Seu acesso de avaliação não expira."
+                    : account.daysRemaining <= 2
                     ? "Restam poucas horas de avaliação."
                     : "Restantes para conhecer o Psymple."}
                 </p>

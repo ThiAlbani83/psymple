@@ -25,4 +25,8 @@ export const env = {
   notificationProcessorIntervalMs: Number(
     process.env.NOTIFICATION_PROCESSOR_INTERVAL_MS || 60000,
   ),
+  unlimitedTrialUserIds: (process.env.UNLIMITED_TRIAL_USER_IDS || "")
+    .split(",")
+    .map((userId) => userId.trim())
+    .filter(Boolean),
 };

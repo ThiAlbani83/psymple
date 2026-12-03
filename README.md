@@ -38,6 +38,11 @@ A data inicial do trial é imutável, portanto novos acessos ou recargas não
 reiniciam o período. Contas antigas mantêm a data original quando realizarem o
 novo aceite legal.
 
+Para conceder avaliação sem prazo a contas específicas, configure
+`UNLIMITED_TRIAL_USER_IDS` no backend com os IDs de usuário do Clerk separados
+por vírgula. Esses usuários continuam sujeitos ao aceite legal, mas não ficam
+sem acesso ao fim do período normal de sete dias.
+
 Os documentos públicos ficam disponíveis em `/termos-de-uso` e
 `/politica-de-privacidade`. Os textos são modelos operacionais iniciais e devem
 ser revisados pela assessoria jurídica antes da operação comercial, incluindo

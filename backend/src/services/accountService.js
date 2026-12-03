@@ -1,4 +1,5 @@
 import { Account } from "../models/Account.js";
+import { env } from "../config/env.js";
 
 const TRIAL_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 export const LEGAL_VERSIONS = {
@@ -21,6 +22,7 @@ export async function getOrCreateAccount(ownerId) {
 
 export function getAccountAccess(account) {
   const now = new Date();
+  const isUnlimitedTrial = env.unlimitedTrialUserIds.includes(account.ownerId);
   const hasAcceptedLegal = account.legalAcceptances?.some(
     (acceptance) =>
       acceptance.termsVersion === LEGAL_VERSIONS.terms &&
@@ -43,6 +45,15 @@ export function getAccountAccess(account) {
       hasAccess: true,
       planStatus: "active",
       daysRemaining: null,
+    };
+  }
+
+  if (isUnlimitedTrial) {
+    return {
+      hasAccess: true,
+      planStatus: "trialing",
+      daysRemaining: null,
+      isUnlimitedTrial: true,
     };
   }
 
@@ -117,5 +128,6 @@ export async function getAccountState(ownerId) {
     trialEndsAt: account.trialEndsAt,
     subscriptionEndsAt: account.subscriptionEndsAt,
     daysRemaining: access.daysRemaining,
+    isUnlimitedTrial: access.isUnlimitedTrial === true,
   };
 }
